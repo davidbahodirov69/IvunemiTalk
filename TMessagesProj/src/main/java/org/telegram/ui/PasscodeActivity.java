@@ -1085,7 +1085,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
             }
             keyboardView.setEditText(null);
 
-            if (type == TYPE_ENTER_CODE_TO_GRAM_WALLET) {
+            if (type == TYPE_ENTER_CODE_TO_GRAM_WALLET || enteredCode != null) {
                 animateSuccessAnimation(() -> {
                     if (enteredCode != null) {
                         AndroidUtilities.runOnUIThread(enteredCode);

@@ -1139,6 +1139,7 @@ public class NotificationsController extends BaseController implements Notificat
 
             for (int a = 0; a < messageObjects.size(); a++) {
                 MessageObject messageObject = messageObjects.get(a);
+                    if (org.telegram.ui.DGramVaultActivity.hidden(currentAccount, messageObject.getDialogId())) continue;
                 if (messageObject.messageOwner != null && (messageObject.isImportedForward() ||
                         messageObject.messageOwner.action instanceof TLRPC.TL_messageActionSetMessagesTTL ||
                         messageObject.messageOwner.silent && (messageObject.messageOwner.action instanceof TLRPC.TL_messageActionContactSignUp || messageObject.messageOwner.action instanceof TLRPC.TL_messageActionUserJoined)) ||
@@ -1614,6 +1615,7 @@ public class NotificationsController extends BaseController implements Notificat
                         continue;
                     }
                     MessageObject messageObject = new MessageObject(currentAccount, message, false, false);
+                    if (org.telegram.ui.DGramVaultActivity.hidden(currentAccount, messageObject.getDialogId())) continue;
                     if (isPersonalMessage(messageObject)) {
                         personalCount++;
                     }
@@ -1653,6 +1655,7 @@ public class NotificationsController extends BaseController implements Notificat
             }
             for (int a = 0; a < dialogs.size(); a++) {
                 long dialog_id = dialogs.keyAt(a);
+                    if (org.telegram.ui.DGramVaultActivity.hidden(currentAccount, dialog_id)) continue;
                 int index = settingsCache.indexOfKey(dialog_id);
                 boolean value;
                 if (index >= 0) {
@@ -1684,6 +1687,7 @@ public class NotificationsController extends BaseController implements Notificat
             if (push != null) {
                 for (int a = 0; a < push.size(); a++) {
                     MessageObject messageObject = push.get(a);
+                    if (org.telegram.ui.DGramVaultActivity.hidden(currentAccount, messageObject.getDialogId())) continue;
                     int mid = messageObject.getId();
                     if (pushMessagesDict.indexOfKey(mid) >= 0) {
                         continue;
@@ -1760,6 +1764,7 @@ public class NotificationsController extends BaseController implements Notificat
 
             if (storyPushes != null) {
                 for (StoryNotification notification : storyPushes) {
+                    if (org.telegram.ui.DGramVaultActivity.hidden(currentAccount, notification.dialogId)) continue;
                     long dialogId = notification.dialogId;
                     StoryNotification oldNotification = storyPushMessagesDict.get(dialogId);
                     if (oldNotification != null) {

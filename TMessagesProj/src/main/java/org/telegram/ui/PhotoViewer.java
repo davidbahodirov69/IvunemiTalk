@@ -21866,6 +21866,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     }
 
     private int selectCompression() {
+        int preset = org.telegram.ui.DGramSettingsActivity.videoPreset();
+        if (preset > 0 && compressionsCount > 0) {
+            return preset == 1 ? 0 : preset == 2 ? (compressionsCount - 1) / 2 : compressionsCount - 1;
+        }
         //1GB
         if (originalSize > 1024L * 1024L * 1000L) {
             return compressionsCount - 1;

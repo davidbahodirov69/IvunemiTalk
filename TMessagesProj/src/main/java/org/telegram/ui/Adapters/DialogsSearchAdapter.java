@@ -1616,7 +1616,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
     @Override
     public boolean isEnabled(RecyclerView.ViewHolder holder) {
         int type = holder.getItemViewType();
-        return type != 1 && type != 4 && type != VIEW_TYPE_EMPTY_RESULT;
+        return type != HIDDEN_ROW && type != 1 && type != 4 && type != VIEW_TYPE_EMPTY_RESULT;
     }
 
     private EmptyLayout messagesEmptyLayout;
@@ -1624,6 +1624,11 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
     @Override
     public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
         View view;
+        if (viewType == HIDDEN_ROW) {
+            view = new View(mContext);
+            view.setLayoutParams(new RecyclerView.LayoutParams(-1, 0));
+            return new RecyclerListView.Holder(view);
+        }
         switch (viewType) {
             case VIEW_TYPE_PROFILE_CELL:
                 view = new ProfileSearchCell(mContext).showPremiumBlock(dialogsType == DialogsActivity.DIALOGS_TYPE_FORWARD);
@@ -1724,7 +1729,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
     }
 
     private boolean hasHints() {
-        return !searchWas && !MediaDataController.getInstance(currentAccount).hints.isEmpty() && (dialogsType != DialogsActivity.DIALOGS_TYPE_START_ATTACH_BOT || dialogsActivity.allowUsers);
+        return !org.telegram.ui.DGramVaultActivity.hasHidden(currentAccount) && !searchWas && !MediaDataController.getInstance(currentAccount).hints.isEmpty() && (dialogsType != DialogsActivity.DIALOGS_TYPE_START_ATTACH_BOT || dialogsActivity.allowUsers);
     }
 
     private int messagesSectionPosition = -1;
@@ -2211,6 +2216,13 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
 
     @Override
     public int getItemViewType(int i) {
+        int type = getUnfilteredViewType(i);
+        if ((type == VIEW_TYPE_PROFILE_CELL || type == VIEW_TYPE_DIALOG_CELL || type == VIEW_TYPE_PUBLIC_POST) && org.telegram.ui.DGramVaultActivity.hiddenResult(currentAccount, getItem(i))) return HIDDEN_ROW;
+        return type;
+    }
+
+    private static final int HIDDEN_ROW = 901;
+    private int getUnfilteredViewType(int i) {
         if (!searchResultHashtags.isEmpty()) {
             return i == 0 ? VIEW_TYPE_GRAY_SECTION : VIEW_TYPE_HASHTAG_CELL;
         }
