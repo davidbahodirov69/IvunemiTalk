@@ -4692,6 +4692,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         floatingButton3 = new FragmentFloatingButton(context, resourceProvider);
         contentView.addView(floatingButton3, FragmentFloatingButton.createDefaultLayoutParams());
+        positionDGramButtons();
         floatingButton3.setOnClickListener(v -> {
             if (parentLayout != null && parentLayout.isInPreviewMode()) {
                 finishPreviewFragment();
@@ -7031,9 +7032,23 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         listViews.moved();
     }
 
+    private void positionDGramButtons() {
+        if (floatingButton3 == null || floatingButtonStories == null) return;
+        FrameLayout.LayoutParams main = FragmentFloatingButton.createDefaultLayoutParams();
+        FrameLayout.LayoutParams stories = FragmentFloatingButton.createSubButtonLayoutParams();
+        if (DGramSettingsActivity.leftButtons()) {
+            main.gravity = stories.gravity = Gravity.LEFT | Gravity.BOTTOM;
+            main.leftMargin = Math.max(main.leftMargin, main.rightMargin);
+            stories.leftMargin = Math.max(stories.leftMargin, stories.rightMargin);
+        }
+        floatingButton3.setLayoutParams(main);
+        floatingButtonStories.setLayoutParams(stories);
+    }
+
     @Override
     public void onResume() {
         super.onResume();
+        positionDGramButtons();
         listViewTick();
         if (dialogStoriesCell != null) {
             dialogStoriesCell.onResume();
@@ -11198,6 +11213,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     @NonNull
     public ArrayList<TLRPC.Dialog> getDialogsArray(int currentAccount, int dialogsType, int folderId, boolean frozen) {
         return DGramVaultActivity.visible(currentAccount, getUnfilteredDialogsArray(currentAccount, dialogsType, folderId, frozen));
+    }
+
+    public void swapVisibleDialogs(int account, int type, int folder, TLRPC.Dialog first, TLRPC.Dialog second) {
+        ArrayList<TLRPC.Dialog> all = getUnfilteredDialogsArray(account, type, folder, false);
+        int a = all.indexOf(first), b = all.indexOf(second);
+        if (a >= 0 && b >= 0) java.util.Collections.swap(all, a, b);
     }
 
     private ArrayList<TLRPC.Dialog> getUnfilteredDialogsArray(int currentAccount, int dialogsType, int folderId, boolean frozen) {

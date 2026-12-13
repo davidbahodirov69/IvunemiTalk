@@ -237,6 +237,9 @@ class ContactsRemoteViewsFactory implements RemoteViewsService.RemoteViewsFactor
         ArrayList<TLRPC.Chat> chats = new ArrayList<>();
         LongSparseArray<TLRPC.Message> messages = new LongSparseArray<>();
         accountInstance.getMessagesStorage().getWidgetDialogs(appWidgetId, 1, dids, dialogs, messages, users, chats);
+        for (int i = dids.size() - 1; i >= 0; i--) {
+            if (org.telegram.ui.DGramVaultActivity.hidden(accountInstance.getCurrentAccount(), dids.get(i))) dids.remove(i);
+        }
         accountInstance.getMessagesController().putUsers(users, true);
         accountInstance.getMessagesController().putChats(chats, true);
     }

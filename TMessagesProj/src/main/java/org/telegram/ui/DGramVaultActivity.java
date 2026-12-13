@@ -64,6 +64,12 @@ public class DGramVaultActivity extends UniversalFragment {
         if (hide) copy.add(Long.toString(id)); else copy.remove(Long.toString(id));
         MessagesController.getMainSettings(currentAccount).edit().putStringSet(key(currentAccount), copy).apply();
         if (hide) NotificationsController.getInstance(currentAccount).removeNotificationsForDialog(id);
+        android.content.Context context = getParentActivity();
+        android.appwidget.AppWidgetManager manager = android.appwidget.AppWidgetManager.getInstance(context);
+        for (Class<?> provider : new Class<?>[]{org.telegram.messenger.ChatsWidgetProvider.class, org.telegram.messenger.ContactsWidgetProvider.class, org.telegram.messenger.FeedWidgetProvider.class}) {
+            int[] widgets = manager.getAppWidgetIds(new android.content.ComponentName(context, provider));
+            manager.notifyAppWidgetViewDataChanged(widgets, org.telegram.messenger.R.id.list_view);
+        }
         getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
         listView.adapter.update(false);
     }

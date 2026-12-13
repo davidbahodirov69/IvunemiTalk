@@ -7364,6 +7364,7 @@ public class Theme {
                 FileLog.e(e);
             }
         }
+        if ("dgram.attheme".equals(assetName)) org.telegram.ui.DGramPalette.apply(stringMap);
         return stringMap;
     }
 

@@ -21,9 +21,35 @@ public class DGramSettingsActivity extends UniversalFragment {
         return !photo.isVideo && !photo.isLivePhoto() && photo.ttl == 0 && !photo.hasSpoiler && photo.starsAmount == 0 && photo.path != null;
     }
 
+    private void editPalette() {
+        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Палитра DGram").setItems(DGramPalette.LABELS, (dialog, i) -> {
+            android.widget.EditText input = new android.widget.EditText(getParentActivity());
+            input.setSingleLine(true);
+            input.setText(DGramPalette.color(i));
+            input.selectAll();
+            input.setTextColor(org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_dialogTextBlack));
+            input.setHint("#FF85B3");
+            input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(7)});
+            showDialog(new AlertDialog.Builder(getParentActivity()).setTitle(DGramPalette.LABELS[i]).setView(input)
+                    .setPositiveButton("Применить", (d, which) -> {
+                        String value = input.getText().toString().trim();
+                        if (!value.matches("#?[0-9a-fA-F]{6}")) {
+                            android.widget.Toast.makeText(getParentActivity(), "Введи шесть цифр или букв от A до F", android.widget.Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        DGramPalette.save(i, value.startsWith("#") ? value : "#" + value);
+                        org.telegram.ui.ActionBar.Theme.switchThemeWithReveal(org.telegram.ui.ActionBar.Theme.getTheme("DGram"), org.telegram.ui.ActionBar.Theme.isCurrentThemeNight(), -1, null);
+                    }).setNegativeButton("Отмена", null).create());
+        }).create());
+    }
+
+    public static boolean leftButtons() { return prefs().getBoolean("dgram.leftButtons", false); }
+
     @Override protected CharSequence getTitle() { return "Настройки DGram"; }
     @Override protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         items.add(UItem.asHeader("Внешний вид"));
+        items.add(UItem.asButton(10, "Палитра DGram"));
+        items.add(UItem.asCheck(11, "Кнопки чатов слева").setChecked(leftButtons()));
         items.add(UItem.asButton(1, "Цвета, темы, фон и скругления"));
         items.add(UItem.asCheck(2, "Анимации переходов").setChecked(SharedConfig.animationsEnabled()));
         items.add(UItem.asButton(3, "Вкладки, порядок и папки"));
@@ -39,6 +65,8 @@ public class DGramSettingsActivity extends UniversalFragment {
     }
     @Override protected void onClick(UItem item, View view, int position, float x, float y) {
         switch (item.id) {
+            case 10: editPalette(); break;
+            case 11: prefs().edit().putBoolean("dgram.leftButtons", !leftButtons()).apply(); break;
             case 1: presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_BASIC)); break;
             case 2:
                 boolean enabled = !SharedConfig.animationsEnabled();

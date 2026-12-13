@@ -60,7 +60,7 @@ class FeedRemoteViewsFactory implements RemoteViewsService.RemoteViewsFactory, N
     }
 
     public int getCount() {
-        return messages.size();
+        return accountInstance == null || org.telegram.ui.DGramVaultActivity.hidden(accountInstance.getCurrentAccount(), dialogId) ? 0 : messages.size();
     }
 
     protected void grantUriAccessToWidget(Context context, Uri uri) {
@@ -74,6 +74,7 @@ class FeedRemoteViewsFactory implements RemoteViewsService.RemoteViewsFactory, N
     }
 
     public RemoteViews getViewAt(int position) {
+        if (position < 0 || position >= getCount()) return null;
         MessageObject messageObject = messages.get(position);
         String name;
 
@@ -134,7 +135,7 @@ class FeedRemoteViewsFactory implements RemoteViewsService.RemoteViewsFactory, N
     }
 
     public void onDataSetChanged() {
-        if (accountInstance == null || !accountInstance.getUserConfig().isClientActivated()) {
+        if (accountInstance == null || !accountInstance.getUserConfig().isClientActivated() || org.telegram.ui.DGramVaultActivity.hidden(accountInstance.getCurrentAccount(), dialogId)) {
             messages.clear();
             return;
         }

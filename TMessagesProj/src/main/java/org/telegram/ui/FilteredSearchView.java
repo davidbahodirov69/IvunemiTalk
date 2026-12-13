@@ -117,6 +117,8 @@ public class FilteredSearchView extends FrameLayout implements Theme.Colorable, 
 
     private int columnsCount = 3;
     private int nextSearchRate;
+    private MessageObject lastRawSearchMessage;
+    private int rawSearchCount;
     String lastMessagesSearchString;
     String lastSearchFilterQueryString;
 
@@ -649,8 +651,8 @@ public class FilteredSearchView extends FrameLayout implements Theme.Colorable, 
                 if (maxDate > 0) {
                     req.max_date = (int) (maxDate / 1000);
                 }
-                if (filterAndQueryIsSame && finalQuery.equals(lastMessagesSearchString) && !messages.isEmpty()) {
-                    MessageObject lastMessage = messages.get(messages.size() - 1);
+                if (filterAndQueryIsSame && finalQuery.equals(lastMessagesSearchString) && lastRawSearchMessage != null) {
+                    MessageObject lastMessage = lastRawSearchMessage;
                     req.offset_id = lastMessage.getId();
                 } else {
                     req.offset_id = 0;
@@ -675,8 +677,8 @@ public class FilteredSearchView extends FrameLayout implements Theme.Colorable, 
                 if (maxDate > 0) {
                     req.max_date = (int) (maxDate / 1000);
                 }
-                if (filterAndQueryIsSame && finalQuery.equals(lastMessagesSearchString) && !messages.isEmpty()) {
-                    MessageObject lastMessage = messages.get(messages.size() - 1);
+                if (filterAndQueryIsSame && finalQuery.equals(lastMessagesSearchString) && lastRawSearchMessage != null) {
+                    MessageObject lastMessage = lastRawSearchMessage;
                     req.offset_id = lastMessage.getId();
                     req.offset_rate = nextSearchRate;
                     long id = MessageObject.getPeerId(lastMessage.messageOwner.peer_id);
@@ -735,11 +737,15 @@ public class FilteredSearchView extends FrameLayout implements Theme.Colorable, 
                         sections.clear();
                         sectionArrays.clear();
                     }
+                    if (!filterAndQueryIsSame) rawSearchCount = 0;
+                    rawSearchCount += messageObjects.size();
+                    lastRawSearchMessage = messageObjects.isEmpty() ? null : messageObjects.get(messageObjects.size() - 1);
                     totalCount = res.count;
                     currentDataQuery = finalQuery;
                     int n = messageObjects.size();
                     for (int i = 0; i < n; i++) {
                         MessageObject messageObject = messageObjects.get(i);
+                        if (DGramVaultActivity.hidden(currentAccount, messageObject.getDialogId())) continue;
                         ArrayList<MessageObject> messageObjectsByDate = sectionArrays.get(messageObject.monthKey);
                         if (messageObjectsByDate == null) {
                             messageObjectsByDate = new ArrayList<>();
@@ -757,7 +763,7 @@ public class FilteredSearchView extends FrameLayout implements Theme.Colorable, 
                     if (messages.size() > totalCount) {
                         totalCount = messages.size();
                     }
-                    endReached = messages.size() >= totalCount;
+                    endReached = messageObjects.isEmpty() || rawSearchCount >= totalCount;
 
                     if (messages.isEmpty()) {
                         if (currentSearchFilter != null) {
@@ -820,7 +826,9 @@ public class FilteredSearchView extends FrameLayout implements Theme.Colorable, 
                     if (!filterAndQueryIsSame) {
                         localTipChats.clear();
                         if (finalResultArray != null) {
-                            localTipChats.addAll(finalResultArray);
+                            for (Object result : finalResultArray) {
+                                if (!DGramVaultActivity.hiddenResult(currentAccount, result)) localTipChats.add(result);
+                            }
                         }
                         if (finalQuery != null && finalQuery.length() >= 3 && (LocaleController.getString(R.string.SavedMessages).toLowerCase().startsWith(finalQuery) ||
                                 "saved messages".startsWith(finalQuery))) {
