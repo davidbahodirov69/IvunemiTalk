@@ -373,6 +373,44 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         );
     }
 
+    private RoundVideoSession.FrameRate selectRecordingSizeAndRate() {
+        RoundVideoSession.OutputResolution requested = SharedSettings.roundVideoOutputResolution.get();
+        RoundVideoSession.FrameRate requestedFps = SharedSettings.roundVideoFrameRate.get();
+        activeOutputResolution = requested;
+        try {
+            android.media.MediaCodecList list = new android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS);
+            for (android.media.MediaCodecInfo info : list.getCodecInfos()) {
+                if (!info.isEncoder()) continue;
+                android.media.MediaCodecInfo.VideoCapabilities caps = null;
+                for (String type : info.getSupportedTypes()) {
+                    if ("video/avc".equalsIgnoreCase(type)) {
+                        caps = info.getCapabilitiesForType(type).getVideoCapabilities();
+                        break;
+                    }
+                }
+                if (caps == null) continue;
+                for (RoundVideoSession.OutputResolution size : new RoundVideoSession.OutputResolution[]{
+                        RoundVideoSession.OutputResolution.P640, RoundVideoSession.OutputResolution.P480, RoundVideoSession.OutputResolution.P360}) {
+                    int side = size.getSize();
+                    if (side > requested.getSize() || !caps.isSizeSupported(side, side)) continue;
+                    if (caps.areSizeAndRateSupported(side, side, requestedFps.getValue())) {
+                        activeOutputResolution = size;
+                        return requestedFps;
+                    }
+                    if (caps.areSizeAndRateSupported(side, side, 30)) {
+                        activeOutputResolution = size;
+                        return RoundVideoSession.FrameRate.FPS_30;
+                    }
+                }
+                break;
+            }
+        } catch (RuntimeException ignored) {
+            // Some vendor codecs report incomplete capabilities.
+        }
+        activeOutputResolution = requested == RoundVideoSession.OutputResolution.P360 ? requested : RoundVideoSession.OutputResolution.P480;
+        return RoundVideoSession.FrameRate.FPS_30;
+    }
+
     @Override
     public void showCamera(boolean fromPaused) {
         if (session != null) return;
@@ -389,14 +427,14 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         progressView.setProgress(0f);
         showInitialPlaceholder();
         upload = new TelegramRoundVideoUpload(currentAccount, secretChat);
-        activeOutputResolution = SharedSettings.roundVideoOutputResolution.get();
+        RoundVideoSession.FrameRate captureFps = selectRecordingSizeAndRate();
         session = new RoundVideoSession.Builder(getContext(), textureView)
                 .setOutputDirectory(new File(ApplicationLoader.getFilesDirFixed(), "cache"))
                 .setInitialFacing(SharedSettings.roundVideoLastCamera.get())
                 .setOutputResolution(activeOutputResolution)
                 .setVideoBitrate(SharedSettings.roundVideoVideoBitrate.get())
                 .setCameraResolution(SharedSettings.roundVideoCameraResolution.get())
-                .setFrameRate(SharedSettings.roundVideoFrameRate.get())
+                .setFrameRate(captureFps)
                 .setCompositionEnabled(SharedSettings.roundVideoComposition.get())
                 .setAppendOnlyOutput(secretChat)
                 .setListener(sessionListener)

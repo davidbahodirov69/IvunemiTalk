@@ -37,7 +37,8 @@ public final class RoundVideoSession {
         /** 480 x 480 output. */
         P480(480),
         /** 360 x 360 output. */
-        P360(360);
+        P360(360),
+        P640(640);
 
         private final int size;
 

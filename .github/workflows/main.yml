@@ -40,8 +40,19 @@ jobs:
       - name: Build Debug APK
         run: ./gradlew :TMessagesProj_App:assembleAfatDebug
 
-      - name: Find built APKs
-        run: find . -name "*.apk" -type f
+      - name: Verify DGram APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -d '' apks < <(find TMessagesProj_App/build/outputs/apk -type f -name '*.apk' -print0)
+          test "${#apks[@]}" -gt 0
+          build_tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          for apk in "${apks[@]}"; do
+            "$build_tools/apksigner" verify "$apk"
+            unzip -p "$apk" assets/dgram.attheme | grep 'chat_outBubble=#ffF5B8D0' >/dev/null
+            "$build_tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/dgram-badging.txt"
+            grep -F "application-label:'DGram'" "$RUNNER_TEMP/dgram-badging.txt"
+          done
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
