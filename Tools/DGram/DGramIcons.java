@@ -25,7 +25,7 @@ class DGramIcons {
     }
 
     public static void main(String[] args) throws Exception {
-        source = ImageIO.read(Path.of("Tools/DGram/original.png"));
+        source = ImageIO.read(Path.of("Tools/DGram/original.png").toFile());
         if (source.getWidth() != 1254 || source.getHeight() != 1254) throw new IllegalStateException("Wrong source");
         String[] names = {"ldpi", "mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"};
         int[] densities = {120, 160, 240, 320, 480, 640};
