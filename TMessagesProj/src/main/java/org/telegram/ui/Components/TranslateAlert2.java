@@ -314,10 +314,68 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
         return height >= listView.getHeight() - listView.getPaddingTop() - listView.getPaddingBottom();
     }
 
+    private int translationGeneration;
+
+    private void translateOnDevice(int generation) {
+        final String input = reqText.toString();
+        String target = com.google.mlkit.nl.translate.TranslateLanguage.fromLanguageTag(toLanguage.replace('_', '-'));
+        if (target == null) {
+            localTranslationError(generation);
+            return;
+        }
+        String source = fromLanguage == null ? null :
+                com.google.mlkit.nl.translate.TranslateLanguage.fromLanguageTag(fromLanguage.replace('_', '-'));
+        if (source != null) {
+            translatePair(input, source, target, generation);
+            return;
+        }
+        com.google.mlkit.nl.languageid.LanguageIdentifier identifier = com.google.mlkit.nl.languageid.LanguageIdentification.getClient();
+        identifier.identifyLanguage(input).addOnCompleteListener(task -> {
+            identifier.close();
+            if (isDismissed() || generation != translationGeneration) return;
+            String detected = task.isSuccessful() ? com.google.mlkit.nl.translate.TranslateLanguage.fromLanguageTag(task.getResult()) : null;
+            if (detected == null) localTranslationError(generation);
+            else translatePair(input, detected, target, generation);
+        });
+    }
+
+    private void translatePair(String input, String source, String target, int generation) {
+        if (source.equals(target)) {
+            showLocalTranslation(input);
+            return;
+        }
+        com.google.mlkit.nl.translate.Translator client = com.google.mlkit.nl.translate.Translation.getClient(
+                new com.google.mlkit.nl.translate.TranslatorOptions.Builder().setSourceLanguage(source).setTargetLanguage(target).build());
+        client.downloadModelIfNeeded().onSuccessTask(ignored -> client.translate(input)).addOnCompleteListener(task -> {
+            client.close();
+            if (generation != translationGeneration || isDismissed()) return;
+            if (task.isSuccessful()) showLocalTranslation(task.getResult());
+            else localTranslationError(generation);
+        });
+    }
+
+    private void showLocalTranslation(String translated) {
+        firstTranslation = false;
+        textView.setText(preprocessText(translated));
+        adapter.updateMainView(textViewContainer);
+    }
+
+    private void localTranslationError(int generation) {
+        if (generation != translationGeneration || isDismissed()) return;
+        dismiss();
+        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, Bulletin.TYPE_ERROR, LocaleController.getString(R.string.TranslationFailedAlert2));
+    }
+
     public void translate() {
         if (reqId != null) {
             ConnectionsManager.getInstance(currentAccount).cancelRequest(reqId, true);
             reqId = null;
+        }
+
+        final int generation = ++translationGeneration;
+        if (org.telegram.ui.DGramSettingsActivity.localTranslation() && reqText != null && reqText.length() > 0 && toLanguage != null && !reqSum && reqRichMessage == null) {
+            translateOnDevice(generation);
+            return;
         }
 
         final String method = MessagesController.getInstance(currentAccount).config.translationsManualEnabled.get();

@@ -77,6 +77,7 @@ dependencies {
     implementation 'com.google.android.gms:play-services-wallet:19.1.0'
     implementation 'com.googlecode.mp4parser:isoparser:1.0.6'
     implementation 'com.stripe:stripe-android:2.0.2'
+    implementation 'com.google.mlkit:translate:17.0.3'
     implementation 'com.google.mlkit:language-id:17.0.6'
     implementation 'com.android.billingclient:billing:8.0.0'
     implementation 'com.google.code.gson:gson:2.11.0'
@@ -153,6 +154,9 @@ android {
     }
 
     defaultConfig {
+        if (project.hasProperty('dgramArm64')) {
+            ndk { abiFilters "arm64-v8a" }
+        }
         minSdk 23
 
         vectorDrawables.generatedDensities = ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi']
@@ -173,7 +177,7 @@ android {
             jniDebuggable true
             shrinkResources false
             multiDexEnabled true
-            ndk.debugSymbolLevel = 'FULL'
+            ndk.debugSymbolLevel = project.hasProperty('dgramArm64') ? 'NONE' : 'FULL'
             buildConfigField "String", "BUILD_VERSION_STRING", "\"" + APP_VERSION_NAME + "\""
             buildConfigField "String", "BETA_URL", "\"" + getProps("BETA_PRIVATE_URL") + "\""
             buildConfigField "boolean", "DEBUG_VERSION", "true"
@@ -285,3 +289,10 @@ task checkVisibility {
 }
 
 preBuild.dependsOn checkVisibility
+
+def dgramIcons = tasks.register('prepareDGramIcons', Exec) {
+    workingDir rootProject.projectDir
+    inputs.files(rootProject.file('Tools/DGram/original.png'), rootProject.file('Tools/DGram/DGramIcons.java'))
+    commandLine new File(System.getProperty('java.home'), 'bin/java').absolutePath, '-Djava.awt.headless=true', 'Tools/DGram/DGramIcons.java'
+}
+tasks.named('preBuild').configure { dependsOn dgramIcons }

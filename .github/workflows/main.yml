@@ -2,16 +2,39 @@ name: Build Davidgram APK
 
 on:
   workflow_dispatch:
+  push:
+    branches: [dgram/personal-android]
+
+concurrency:
+  group: dgram-apk-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Reserve disk for Android native libraries
+        if: runner.environment == 'github-hosted'
+        shell: bash
+        run: |
+          df -h .
+          sudo rm -rf -- /usr/share/dotnet /usr/local/lib/ghcup /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/local/share/powershell /usr/local/lib/android/sdk/emulator /usr/local/lib/android/sdk/system-images
+          sudo find /usr/local/lib/android/sdk/ndk -mindepth 1 -maxdepth 1 -type d ! -name '27.2.12479018' -exec rm -rf -- {} +
+          df -h .
+      - name: Provide extra memory for dex merging
+        if: runner.environment == 'github-hosted'
+        run: |
+          sudo fallocate -l 6G /var/tmp/dgram-swap
+          sudo chmod 600 /var/tmp/dgram-swap
+          sudo mkswap /var/tmp/dgram-swap
+          sudo swapon /var/tmp/dgram-swap || sudo unlink /var/tmp/dgram-swap
+          free -h
       - name: Checkout repository with submodules
         uses: actions/checkout@v4
         with:
           submodules: recursive
+          fetch-depth: 1
 
       - name: Set up JDK 17
         uses: actions/setup-java@v5
@@ -31,17 +54,54 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
+      - name: Check source and generate mask previews
+        run: |
+          test "$(git hash-object Tools/DGram/original.png)" = "6fa33d93c90b2a92ce62d8d5668b97554f3ef4b4"
+          java -Djava.awt.headless=true Tools/DGram/DGramIcons.java
+      - name: Save icon previews
+        uses: actions/upload-artifact@v4
+        with:
+          name: dgram-icon-checks
+          path: icon-checks/
+          retention-days: 7
+      - name: Compile DGram Java
+        run: ./gradlew -PdgramArm64 '-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=768m -XX:+UseParallelGC -Dfile.encoding=UTF-8' --max-workers=2 :TMessagesProj:compileDebugJavaWithJavac --console=plain 2>&1 | tee "$RUNNER_TEMP/dgram-java.log"
+        shell: bash
       - name: Build Debug APK
-        run: ./gradlew assembleAfatDebug
+        shell: bash
+        run: ./gradlew -PdgramArm64 '-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=768m -XX:+UseParallelGC -Dfile.encoding=UTF-8' --max-workers=1 :TMessagesProj_App:assembleAfatDebug --console=plain 2>&1 | tee "$RUNNER_TEMP/dgram-build.log"
+      - name: Collect build errors
+        if: failure()
+        run: |
+          grep -h -A4 -E 'error:|Execution failed|What went wrong|FAILURE:|Caused by:' "$RUNNER_TEMP"/dgram-*.log | head -160 > errors.txt || true
+          cat errors.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: dgram-errors
+          path: errors.txt
+          retention-days: 3
 
-      - name: Find built APKs
-        run: find . -name "*.apk" -type f
+      - name: Verify DGram APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -d '' apks < <(find TMessagesProj_App/build/outputs/apk -type f -name '*.apk' -print0)
+          test "${#apks[@]}" -gt 0
+          build_tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          for apk in "${apks[@]}"; do
+            "$build_tools/apksigner" verify "$apk"
+            unzip -Z1 "$apk" | grep -E '^lib/arm64-v8a/libtmessages[^/]*\.so$' >/dev/null
+            unzip -p "$apk" assets/dgram.attheme | grep 'chat_outBubble=#ffF5B8D0' >/dev/null
+            "$build_tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/dgram-badging.txt"
+            grep -F "application-label:'DGram'" "$RUNNER_TEMP/dgram-badging.txt"
+          done
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
-        if: always()
         with:
+          if-no-files-found: error
           name: davidgram-debug-apk
           path: |
-            **/*.apk
+            TMessagesProj_App/build/outputs/apk/**/*.apk
             !**/intermediates/**

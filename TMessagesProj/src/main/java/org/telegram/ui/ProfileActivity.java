@@ -2093,6 +2093,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     public boolean onFragmentCreate() {
         userId = arguments.getLong("user_id", 0);
         chatId = arguments.getLong("chat_id", 0);
+        long protectedId = arguments.getLong("dialog_id", userId != 0 ? userId : -chatId);
+        if (DGramVaultActivity.hidden(currentAccount, protectedId)) {
+            BaseFragment previous = LaunchActivity.getLastFragment();
+            if (!(previous instanceof ChatActivity) || ((ChatActivity) previous).dgramAuthorizedDialog != protectedId || previous.getCurrentAccount() != currentAccount) return false;
+        }
         topicId = arguments.getLong("topic_id", 0);
         saved = arguments.getBoolean("saved", false);
         openSimilar = arguments.getBoolean("similar", false);

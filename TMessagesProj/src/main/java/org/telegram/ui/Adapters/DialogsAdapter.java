@@ -1276,7 +1276,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
             fromDialog.pinnedNum = toDialog.pinnedNum;
             toDialog.pinnedNum = oldNum;
         }
-        Collections.swap(dialogs, fromIndex, toIndex);
+        parentFragment.swapVisibleDialogs(currentAccount, dialogsType, folderId, fromDialog, toDialog);
         updateList(null);
     }
 

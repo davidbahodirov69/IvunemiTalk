@@ -2847,6 +2847,9 @@ final class RoundVideoCameraController {
         if (cameraResolution == RoundVideoSession.CameraResolution.LOW) {
             return outputResolution.getSize();
         }
+        if (outputResolution == RoundVideoSession.OutputResolution.P640) {
+            return cameraResolution == RoundVideoSession.CameraResolution.HIGH ? 1080 : 720;
+        }
         if (outputResolution == RoundVideoSession.OutputResolution.P480) {
             return cameraResolution == RoundVideoSession.CameraResolution.HIGH ? 960 : 720;
         }

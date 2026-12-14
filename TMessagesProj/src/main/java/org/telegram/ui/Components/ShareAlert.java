@@ -2918,13 +2918,13 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                 dialogs.add(d);
                 dialogsMap.put(d.id, d);
             }
-            if (!MessagesController.getInstance(currentAccount).dialogsForward.isEmpty()) {
+            if (!MessagesController.getInstance(currentAccount).dialogsForward.isEmpty() && !org.telegram.ui.DGramVaultActivity.hidden(currentAccount, MessagesController.getInstance(currentAccount).dialogsForward.get(0).id)) {
                 TLRPC.Dialog dialog = MessagesController.getInstance(currentAccount).dialogsForward.get(0);
                 dialogs.add(dialog);
                 dialogsMap.put(dialog.id, dialog);
             }
             ArrayList<TLRPC.Dialog> archivedDialogs = new ArrayList<>();
-            ArrayList<TLRPC.Dialog> allDialogs = MessagesController.getInstance(currentAccount).getAllDialogs();
+            ArrayList<TLRPC.Dialog> allDialogs = org.telegram.ui.DGramVaultActivity.visible(currentAccount, MessagesController.getInstance(currentAccount).getAllDialogs());
             for (int a = 0; a < allDialogs.size(); a++) {
                 TLRPC.Dialog dialog = allDialogs.get(a);
                 if (!(dialog instanceof TLRPC.TL_dialog)) {
@@ -3474,7 +3474,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
 
             if (TextUtils.isEmpty(lastSearchText)) {
                 firstEmptyViewCell = itemsCount++;
-                hintsCell = itemsCount++;
+                if (!org.telegram.ui.DGramVaultActivity.hasHidden(currentAccount)) hintsCell = itemsCount++;
 
                 if (recentSearchObjects.size() > 0) {
                     resentTitleCell = itemsCount++;
@@ -3541,7 +3541,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
 
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
-            if (holder.getItemViewType() == 1 || holder.getItemViewType() == 4) {
+            if (holder.getItemViewType() == 90 || holder.getItemViewType() == 1 || holder.getItemViewType() == 4) {
                 return false;
             }
             return true;
@@ -3552,6 +3552,11 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
         public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
             View view;
             switch (viewType) {
+                case 90: {
+                    view = new View(context);
+                    view.setLayoutParams(new RecyclerView.LayoutParams(-1, 0));
+                    break;
+                }
                 case 5: {
                     view = new ShareDialogCell(context, ShareDialogCell.TYPE_SHARE, resourcesProvider);
                     view.setLayoutParams(new RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, dp(100)));
@@ -3769,6 +3774,8 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             } else if (position == resentTitleCell) {
                 return 3;
             }
+            TLRPC.Dialog candidate = getItem(position);
+            if (candidate != null && org.telegram.ui.DGramVaultActivity.hidden(currentAccount, candidate.id)) return 90;
             return TextUtils.isEmpty(lastSearchText) ? 0 : 5;
         }
 

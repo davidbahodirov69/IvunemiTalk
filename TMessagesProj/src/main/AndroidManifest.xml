@@ -122,6 +122,9 @@
         <activity-alias
             android:enabled="true"
             android:name="org.telegram.messenger.DefaultIcon"
+            android:label="DGram"
+            android:icon="@drawable/dgram_launcher"
+            android:roundIcon="@drawable/dgram_launcher"
             android:targetActivity="org.telegram.ui.LaunchActivity"
             android:exported="true">
 

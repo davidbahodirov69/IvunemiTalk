@@ -6918,6 +6918,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     protected void onPause() {
         super.onPause();
         isResumed = false;
+        if (!SharedConfig.passcodeHash.isEmpty() && (hasPrivateChat(mainFragmentsStack) || hasPrivateChat(rightFragmentsStack) || hasPrivateChat(layerFragmentsStack))) {
+            showPasscodeActivity(false, false, -1, -1, null, null);
+        }
         WidgetMedia.onAppPaused(true);
         PipCoordinator.getInstance().onActivityPause(this);
         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.stopAllHeavyOperations, 4096);
@@ -6967,6 +6970,13 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         //if (refreshRateController != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
         //    refreshRateController.stop();
         //}
+    }
+
+    private boolean hasPrivateChat(ArrayList<BaseFragment> stack) {
+        for (BaseFragment f : stack) {
+            if (f instanceof DGramVaultActivity || f instanceof ChatActivity && ((ChatActivity) f).dgramAuthorizedDialog != 0) return true;
+        }
+        return false;
     }
 
     private boolean isStarted;
