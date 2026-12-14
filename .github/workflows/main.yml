@@ -22,6 +22,14 @@ jobs:
           sudo rm -rf -- /usr/share/dotnet /usr/local/lib/ghcup /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/local/share/powershell /usr/local/lib/android/sdk/emulator /usr/local/lib/android/sdk/system-images
           sudo find /usr/local/lib/android/sdk/ndk -mindepth 1 -maxdepth 1 -type d ! -name '27.2.12479018' -exec rm -rf -- {} +
           df -h .
+      - name: Provide extra memory for dex merging
+        if: runner.environment == 'github-hosted'
+        run: |
+          sudo fallocate -l 6G /var/tmp/dgram-swap
+          sudo chmod 600 /var/tmp/dgram-swap
+          sudo mkswap /var/tmp/dgram-swap
+          sudo swapon /var/tmp/dgram-swap || sudo unlink /var/tmp/dgram-swap
+          free -h
       - name: Checkout repository with submodules
         uses: actions/checkout@v4
         with:
@@ -57,11 +65,11 @@ jobs:
           path: icon-checks/
           retention-days: 7
       - name: Compile DGram Java
-        run: ./gradlew -PdgramArm64 --max-workers=2 :TMessagesProj:compileDebugJavaWithJavac --console=plain 2>&1 | tee "$RUNNER_TEMP/dgram-java.log"
+        run: ./gradlew -PdgramArm64 '-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=768m -XX:+UseParallelGC -Dfile.encoding=UTF-8' --max-workers=2 :TMessagesProj:compileDebugJavaWithJavac --console=plain 2>&1 | tee "$RUNNER_TEMP/dgram-java.log"
         shell: bash
       - name: Build Debug APK
         shell: bash
-        run: ./gradlew -PdgramArm64 --max-workers=2 :TMessagesProj_App:assembleAfatDebug --console=plain 2>&1 | tee "$RUNNER_TEMP/dgram-build.log"
+        run: ./gradlew -PdgramArm64 '-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=768m -XX:+UseParallelGC -Dfile.encoding=UTF-8' --max-workers=1 :TMessagesProj_App:assembleAfatDebug --console=plain 2>&1 | tee "$RUNNER_TEMP/dgram-build.log"
       - name: Collect build errors
         if: failure()
         run: |
