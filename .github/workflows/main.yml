@@ -37,8 +37,33 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
+      - name: Check source and generate mask previews
+        run: |
+          test "$(git hash-object Tools/DGram/original.png)" = "6fa33d93c90b2a92ce62d8d5668b97554f3ef4b4"
+          java -Djava.awt.headless=true Tools/DGram/DGramIcons.java
+      - name: Save icon previews
+        uses: actions/upload-artifact@v4
+        with:
+          name: dgram-icon-checks
+          path: icon-checks/
+          retention-days: 7
+      - name: Compile DGram Java
+        run: ./gradlew --max-workers=2 :TMessagesProj:compileDebugJavaWithJavac --console=plain 2>&1 | tee "$RUNNER_TEMP/dgram-java.log"
+        shell: bash
       - name: Build Debug APK
-        run: ./gradlew :TMessagesProj_App:assembleAfatDebug
+        shell: bash
+        run: ./gradlew --max-workers=2 :TMessagesProj_App:assembleAfatDebug --console=plain 2>&1 | tee "$RUNNER_TEMP/dgram-build.log"
+      - name: Collect build errors
+        if: failure()
+        run: |
+          grep -h -A4 -E 'error:|Execution failed|What went wrong|FAILURE:|Caused by:' "$RUNNER_TEMP"/dgram-*.log | head -160 > errors.txt || true
+          cat errors.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: dgram-errors
+          path: errors.txt
+          retention-days: 3
 
       - name: Verify DGram APK
         shell: bash

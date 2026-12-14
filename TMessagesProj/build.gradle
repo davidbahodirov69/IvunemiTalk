@@ -286,3 +286,10 @@ task checkVisibility {
 }
 
 preBuild.dependsOn checkVisibility
+
+def dgramIcons = tasks.register('prepareDGramIcons', Exec) {
+    workingDir rootProject.projectDir
+    inputs.files(rootProject.file('Tools/DGram/original.png'), rootProject.file('Tools/DGram/DGramIcons.java'))
+    commandLine new File(System.getProperty('java.home'), 'bin/java').absolutePath, '-Djava.awt.headless=true', 'Tools/DGram/DGramIcons.java'
+}
+tasks.named('preBuild').configure { dependsOn dgramIcons }

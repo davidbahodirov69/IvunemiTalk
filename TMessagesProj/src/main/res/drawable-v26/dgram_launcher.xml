@@ -1,5 +1,5 @@
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/dgram_launcher_background" />
-    <foreground android:drawable="@drawable/dgram_mark" />
-    <monochrome android:drawable="@drawable/dgram_mark" />
+    <foreground android:drawable="@drawable/dgram_foreground" />
+    <monochrome android:drawable="@drawable/dgram_themed" />
 </adaptive-icon>
