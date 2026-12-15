@@ -201,7 +201,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
 
         updateRows();
         loadPasswordSettings();
-        loadPasskeys();
+        if (BuildVars.SUPPORTS_PASSKEYS) loadPasskeys();
 
         getNotificationCenter().addWeakObserver(this, NotificationCenter.privacyRulesUpdated);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.blockedUsersDidLoad);

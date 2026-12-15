@@ -22,6 +22,9 @@ import org.telegram.ui.Components.ViewPagerFixed;
 
 /** Isolated manual test. No dependency on the previous nested-pager coordinator. */
 public class NestedRecyclerCoordinatorTestActivity extends BaseFragment {
+    @Override public boolean onFragmentCreate() {
+        return org.telegram.messenger.BuildVars.DEBUG_PRIVATE_VERSION && super.onFragmentCreate();
+    }
     private static final int COMMON_ROWS = 14;
     private static final int PAGE_BUTTON_HEIGHT_DP = 48;
     private static final int PAGE_BUTTON_GAP_DP = 8;

@@ -46,6 +46,40 @@ public class DGramSettingsActivity extends RosePage {
         org.telegram.ui.ActionBar.Theme.switchThemeWithReveal(org.telegram.ui.ActionBar.Theme.getTheme("DGram"), org.telegram.ui.ActionBar.Theme.isCurrentThemeNight(), -1, null);
     }
 
+    private boolean fingerprintAvailable() {
+        android.app.Activity activity = getParentActivity();
+        if (activity == null) return false;
+        try {
+            return org.telegram.messenger.AndroidUtilities.isKeyguardSecure()
+                && activity.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_FINGERPRINT)
+                && androidx.biometric.BiometricManager.from(activity).canAuthenticate(
+                    androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                    == androidx.biometric.BiometricManager.BIOMETRIC_SUCCESS
+                && org.telegram.messenger.support.fingerprint.FingerprintManagerCompat.from(activity).hasEnrolledFingerprints();
+        } catch (RuntimeException unavailable) { return false; }
+    }
+
+    private void changeBiometrics() {
+        if (SharedConfig.passcodeHash.isEmpty()) {
+            presentFragment(PasscodeActivity.determineOpenFragment());
+            return;
+        }
+        boolean enable = !SharedConfig.useFingerprintLock;
+        PasscodeActivity gate = new PasscodeActivity(PasscodeActivity.TYPE_ENTER_CODE_TO_MANAGE_SETTINGS);
+        gate.setOnEnteredCode(() -> {
+            if (SharedConfig.passcodeHash.isEmpty() || (enable && !fingerprintAvailable())) return;
+            SharedConfig.useFingerprintLock = enable;
+            SharedConfig.saveConfig();
+            if (enable) org.telegram.messenger.FingerprintController.checkKeyReady();
+            if (body != null) populate();
+        });
+        presentFragment(gate);
+    }
+
+    @Override public void onResume() {
+        super.onResume();
+        if (body != null) populate();
+    }
     @Override String title() { return "Настройки DGram"; }
     @Override void populate() {
         body.removeAllViews();
@@ -69,6 +103,27 @@ public class DGramSettingsActivity extends RosePage {
         row(chats, "DGram Translate", "Языки и загруженные пакеты", null, () -> presentFragment(new DGramLanguages(currentAccount,0)));
         row(chats, "Локальный перевод", "Вручную. Для загрузки модели нужен интернет", localTranslation(), () -> select(8));
         row(chats, "Скрытые чаты", "Код приложения защищает список только на этом устройстве", null, () -> select(9));
+        LinearLayout lock = card("Защита DGram");
+        boolean hasCode = !SharedConfig.passcodeHash.isEmpty();
+        row(lock, "Код приложения", hasCode ? "Изменить код или время автоблокировки" : "Создать PIN или пароль",
+            null, () -> presentFragment(PasscodeActivity.determineOpenFragment()));
+        if (!hasCode) {
+            row(lock, "Отпечаток пальца", "Сначала создайте резервный код приложения", null, this::changeBiometrics);
+        } else {
+            if (fingerprintAvailable()) {
+                row(lock, "Отпечаток пальца", "Локальная разблокировка через Android",
+                    SharedConfig.useFingerprintLock, this::changeBiometrics);
+            } else {
+                row(lock, "Отпечаток недоступен", "Проверьте блокировку экрана и регистрацию отпечатка в Android", null, null);
+            }
+            if (getParentActivity() instanceof LaunchActivity) {
+                row(lock, "Заблокировать сейчас", null, null, () -> {
+                    if (!SharedConfig.passcodeHash.isEmpty() && getParentActivity() instanceof LaunchActivity) {
+                        ((LaunchActivity)getParentActivity()).showPasscodeActivity(SharedConfig.useFingerprintLock, false, -1, -1, null, null);
+                    }
+                });
+            }
+        }
         LinearLayout info = card("Приложение");
         row(info, "Обновления DGram", "Версии и установка", null, () -> presentFragment(new DGramUpdates()));
         row(info, "О DGram", "Неофициальный клиент Telegram", null, () -> {

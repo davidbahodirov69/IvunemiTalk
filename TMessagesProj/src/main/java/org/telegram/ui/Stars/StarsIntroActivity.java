@@ -307,7 +307,7 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
         useFillLastLayoutManager = false;
         particlesViewHeight = dp(32 + 190 + 16);
         scrollCoordinator = new SiblingRecyclerPagerLayout(context);
-        scrollCoordinator.setDebugLoggingEnabled(true);
+        scrollCoordinator.setDebugLoggingEnabled(false);
         scrollCoordinator.setCommonInsetsManagedExternally(true);
         if (!receivedInsets) {
             contentInsetTop = parentLayout != null && parentLayout.isLayersLayout() ? 0 : AndroidUtilities.statusBarHeight;

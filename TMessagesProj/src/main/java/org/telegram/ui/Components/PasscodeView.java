@@ -1395,24 +1395,24 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
                     BiometricPrompt prompt = new BiometricPrompt(LaunchActivity.instance, executor, new BiometricPrompt.AuthenticationCallback() {
                         @Override
                         public void onAuthenticationError(int errMsgId, @NonNull CharSequence errString) {
-                            FileLog.d("PasscodeView onAuthenticationError " + errMsgId + " \"" + errString + "\"");
+
                             showPin(true);
                         }
 
                         @Override
                         public void onAuthenticationSucceeded(@NonNull BiometricPrompt.AuthenticationResult result) {
-                            FileLog.d("PasscodeView onAuthenticationSucceeded");
+
                             processDone(true);
                         }
 
                         @Override
                         public void onAuthenticationFailed() {
-                            FileLog.d("PasscodeView onAuthenticationFailed");
+
                             showPin(true);
                         }
                     });
                     final BiometricPrompt.PromptInfo promptInfo = new BiometricPrompt.PromptInfo.Builder()
-                            .setTitle(LocaleController.getString(R.string.UnlockToUse))
+                            .setTitle(isAppLock() ? "Разблокировать DGram" : LocaleController.getString(R.string.UnlockToUse))
                             .setNegativeButtonText(LocaleController.getString(R.string.UsePIN))
                             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
                             .build();

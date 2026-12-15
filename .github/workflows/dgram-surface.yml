@@ -24,3 +24,19 @@ jobs:
             echo "SCAN $pattern"
             git grep -c "$pattern" -- '*.java' '*.kt' | awk -F: '{n+=$NF} END {print "Matches",n+0}'
           done
+      - name: Enforce DGram user-facing controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          root=TMessagesProj/src/main/java/org/telegram
+          if grep -Eq '"Dump Canvas"|"Test"|sendDebugRichMessage\(\);' "$root/ui/MainTabsActivity.java" "$root/ui/ChatActivity.java"; then exit 1; fi
+          grep -q 'SUPPORTS_PASSKEYS = false;' "$root/messenger/BuildVars.java"
+          grep -q 'BuildVars.SUPPORTS_PASSKEYS && folderId' "$root/ui/DialogsActivity.java"
+          grep -q 'BuildVars.SUPPORTS_PASSKEYS && !TextUtils.isEmpty(third)' "$root/ui/LinkManager.java"
+          grep -q 'if (BuildVars.SUPPORTS_PASSKEYS) loadPasskeys()' "$root/ui/PrivacySettingsActivity.java"
+          grep -q 'BuildVars.DEBUG_PRIVATE_VERSION) titleView.setOnClickListener' "$root/ui/LoginActivity.java"
+          grep -q 'showPasscodeActivity(SharedConfig.useFingerprintLock' "$root/ui/DGramSettingsActivity.java"
+          grep -q 'BIOMETRIC_STRONG' "$root/ui/Components/PasscodeView.java"
+          grep -q 'private static final String BASE = "";' "$root/ui/DGramUpdates.java"
+          if grep -Eq 'DEBUG(_PRIVATE)?_VERSION", "true"|setDebugLoggingEnabled\(true\)' TMessagesProj/build.gradle "$root/ui/Stars/StarsIntroActivity.java" "$root/ui/CacheControlActivity.java"; then exit 1; fi
+          echo 'DGram static guards OK'

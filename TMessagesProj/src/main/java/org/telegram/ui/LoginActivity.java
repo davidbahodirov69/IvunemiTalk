@@ -2028,6 +2028,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         private long lastTitleClick = 0;
         private Toast lastTitleToast;
         private void showDebugMenu() {
+            if (!BuildVars.DEBUG_PRIVATE_VERSION) return;
             new AlertDialog.Builder(getContext())
                 .setTitle(LocaleController.getString(R.string.SettingsDebug))
                 .setItems(new String[] {
@@ -2072,7 +2073,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             titleView.setGravity(Gravity.CENTER);
             titleView.setLineSpacing(dp(2), 1.0f);
             addView(titleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 32, 0, 32, 0));
-            titleView.setOnClickListener(v -> {
+            if (BuildVars.DEBUG_PRIVATE_VERSION) titleView.setOnClickListener(v -> {
                 if (lastTitleToast != null) {
                     lastTitleToast.cancel();
                     lastTitleToast = null;
@@ -3638,7 +3639,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 cancelRequestingPasskey = null;
                 requestingPasskey = false;
                 if (err != null && ("EMPTY".equals(err) || "CANCELLED".equals(err))) {
-                    if (subtitleView != null && "CANCELLED".equals(err)) {
+                    if (BuildVars.SUPPORTS_PASSKEYS && subtitleView != null && "CANCELLED".equals(err)) {
                         subtitleView.setText(AndroidUtilities.replaceArrows(AndroidUtilities.replaceSingleTag(getString(R.string.StartTextPasskey), () -> {
                             requestPasskey(true);
                         }), true));

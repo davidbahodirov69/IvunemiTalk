@@ -110,6 +110,7 @@ public class DebugSettingsActivity extends UniversalFragment {
 
     @Override
     public boolean onFragmentCreate() {
+        if (!org.telegram.messenger.BuildVars.DEBUG_PRIVATE_VERSION) return false;
         org.telegram.ui.Dictation.DictationLid.forgetLanguage(); // [DICTATION] the last sure language of a dictation
         return super.onFragmentCreate();
     }

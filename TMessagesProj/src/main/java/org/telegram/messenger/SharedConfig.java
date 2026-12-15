@@ -640,7 +640,7 @@ public class SharedConfig {
             archiveHidden = preferences.getBoolean("archiveHidden", false);
             distanceSystemType = preferences.getInt("distanceSystemType", 0);
             keepMedia = preferences.getInt("keep_media", CacheByChatsController.KEEP_MEDIA_ONE_MONTH);
-            debugWebView = preferences.getBoolean("debugWebView", false);
+            debugWebView = BuildVars.DEBUG_PRIVATE_VERSION && preferences.getBoolean("debugWebView", false);
             widgetStaticLayers = preferences.getBoolean("widgetStaticLayers", true);
             lastKeepMediaCheckTime = preferences.getInt("lastKeepMediaCheckTime", 0);
             lastLogsCheckTime = preferences.getInt("lastLogsCheckTime", 0);
@@ -668,7 +668,7 @@ public class SharedConfig {
             fastScrollHintCount = preferences.getInt("fastScrollHintCount", 3);
             dontAskManageStorage = preferences.getBoolean("dontAskManageStorage", false);
             hasEmailLogin = preferences.getBoolean("hasEmailLogin", false);
-            isFloatingDebugActive = preferences.getBoolean("floatingDebugActive", false);
+            isFloatingDebugActive = BuildVars.DEBUG_PRIVATE_VERSION && preferences.getBoolean("floatingDebugActive", false);
             updateStickersOrderOnSend = preferences.getBoolean("updateStickersOrderOnSend", true);
             dayNightWallpaperSwitchHint = preferences.getInt("dayNightWallpaperSwitchHint", 0);
             useNewBlur = preferences.getBoolean("useNewBlur", true);
@@ -1090,7 +1090,7 @@ public class SharedConfig {
     }
 
     public static void toggleDebugWebView() {
-        debugWebView = !debugWebView;
+        debugWebView = BuildVars.DEBUG_PRIVATE_VERSION && !debugWebView;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
             WebView.setWebContentsDebuggingEnabled(debugWebView);
         }

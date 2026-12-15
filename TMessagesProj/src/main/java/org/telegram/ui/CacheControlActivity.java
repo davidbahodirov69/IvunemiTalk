@@ -1256,7 +1256,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
 
         scrollCoordinator = new SiblingRecyclerPagerLayout(context);
         // Temporary diagnostics for the intermittent scroll freeze. Disable after investigation.
-        scrollCoordinator.setDebugLoggingEnabled(true);
+        scrollCoordinator.setDebugLoggingEnabled(false);
         scrollCoordinator.setCommonInsetsManagedExternally(true);
         scrollCoordinator.setGeometry(new SiblingRecyclerPagerLayout.Geometry() {
             @Override

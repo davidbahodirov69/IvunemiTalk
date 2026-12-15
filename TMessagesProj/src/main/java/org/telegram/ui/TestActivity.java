@@ -30,6 +30,7 @@ public class TestActivity extends BaseFragment {
 
     @Override
     public boolean onFragmentCreate() {
+        if (!org.telegram.messenger.BuildVars.DEBUG_PRIVATE_VERSION) return false;
         return super.onFragmentCreate();
     }
 

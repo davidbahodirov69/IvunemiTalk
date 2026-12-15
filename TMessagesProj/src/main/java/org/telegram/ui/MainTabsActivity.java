@@ -41,7 +41,6 @@ import androidx.core.view.WindowInsetsCompat;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.ContactsController;
-import org.telegram.messenger.BuildConfig;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.Emoji;
 import org.telegram.messenger.FileLoader;
@@ -704,10 +703,19 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             });
         }
 
-        if (BuildConfig.DEBUG_PRIVATE_VERSION) {
-            o.add(R.drawable.menu_download_round, "Dump Canvas", () -> AndroidUtilities.runOnUIThread(this::dumpCanvas, 1000));
-            o.add(R.drawable.menu_feature_paid, "Test", () -> presentFragment(new NestedRecyclerCoordinatorTestActivity()));
-        }
+        android.widget.TextView brand = new android.widget.TextView(getContext());
+        brand.setText("DGram");
+        brand.setTypeface(org.telegram.messenger.AndroidUtilities.bold());
+        brand.setTextSize(16);
+        brand.setTextColor(org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_windowBackgroundWhiteBlackText));
+        brand.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        brand.setPadding(dp(16),0,dp(16),0);
+        android.graphics.drawable.Drawable mark = getContext().getResources().getDrawable(R.drawable.dgram_mark).mutate();
+        mark.setTint(org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_actionBarDefaultIcon));
+        mark.setBounds(0,0,dp(24),dp(24));
+        brand.setCompoundDrawablesRelative(mark,null,null,null);
+        brand.setCompoundDrawablePadding(dp(8));
+        o.addView(brand, LayoutHelper.createLinear(230, 44));
 
         if (accountNumbers.size() > 0) {
             if (o.getItemsCount() > 0) o.addGap();

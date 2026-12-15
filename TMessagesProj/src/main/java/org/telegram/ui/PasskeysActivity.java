@@ -61,6 +61,10 @@ public class PasskeysActivity extends BaseFragment {
 
     private ArrayList<TL_account.Passkey> passkeys;
 
+    @Override public boolean onFragmentCreate() {
+        return org.telegram.messenger.BuildVars.SUPPORTS_PASSKEYS && super.onFragmentCreate();
+    }
+
     public PasskeysActivity(ArrayList<TL_account.Passkey> passkeys) {
         this.passkeys = passkeys;
     }
@@ -336,6 +340,7 @@ public class PasskeysActivity extends BaseFragment {
     }
 
     public static void showLearnSheet(Context context, int currentAccount, Theme.ResourcesProvider resourcesProvider, boolean withCreateButton) {
+        if (!org.telegram.messenger.BuildVars.SUPPORTS_PASSKEYS) return;
         BottomSheet.Builder b = new BottomSheet.Builder(context, false, resourcesProvider);
 
         LinearLayout linearLayout = new LinearLayout(context);

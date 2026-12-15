@@ -387,7 +387,8 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                         showDialog(builder.create());
                     } else if (position == fingerprintRow) {
                         SharedConfig.useFingerprintLock = !SharedConfig.useFingerprintLock;
-                        UserConfig.getInstance(currentAccount).saveConfig(false);
+                        SharedConfig.saveConfig();
+                        if (SharedConfig.useFingerprintLock) org.telegram.messenger.FingerprintController.checkKeyReady();
                         ((TextCheckCell) view).setChecked(SharedConfig.useFingerprintLock);
                     } else if (position == captureRow) {
                         SharedConfig.allowScreenCapture = !SharedConfig.allowScreenCapture;
