@@ -1,0 +1,124 @@
+package org.telegram.ui;
+
+import android.widget.*;
+import android.text.*;
+import com.google.mlkit.nl.translate.TranslateLanguage;
+import com.google.mlkit.nl.translate.TranslateRemoteModel;
+import com.google.mlkit.common.model.RemoteModelManager;
+import com.google.mlkit.common.model.DownloadConditions;
+import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.UserConfig;
+import org.telegram.ui.ActionBar.AlertDialog;
+import java.util.*;
+import static org.telegram.messenger.AndroidUtilities.dp;
+
+public final class DGramLanguages extends RosePage {
+    private final String key;
+    private final RemoteModelManager models = RemoteModelManager.getInstance();
+    private final Set<String> available = new HashSet<>(), busy = new HashSet<>();
+    private final List<String> languages = new ArrayList<>(TranslateLanguage.getAllLanguages());
+    private LinearLayout list;
+    private EditText search;
+    private TextView summary;
+    private int request;
+    private boolean destroyed;
+
+    private static String key(int account,long dialog) {
+        return dialog == 0 ? "dgram.lang.default" :
+            "dgram.lang." + UserConfig.getInstance(account).getClientUserId() + "." + dialog;
+    }
+    public DGramLanguages(int account,long dialog) {
+        key = key(account,dialog);
+        languages.sort((a,b)->name(a).compareToIgnoreCase(name(b)));
+    }
+    public static String target(int account,long dialog,String fallback) {
+        android.content.SharedPreferences p=MessagesController.getGlobalMainSettings();
+        String value=p.getString(key(account,dialog),p.getString(key(account,0),null));
+        return value!=null && TranslateLanguage.getAllLanguages().contains(value) ? value : fallback;
+    }
+    private static String name(String code) {
+        return Locale.forLanguageTag(code).getDisplayLanguage(new Locale("ru"));
+    }
+    @Override String title() { return "DGram Translate"; }
+    @Override void populate() {
+        boolean global=key.equals(key(0,0));
+        LinearLayout header=card(null);
+        summary=label("",16,ink,true);
+        summary.setPadding(dp(16),dp(14),dp(16),dp(12));
+        header.addView(summary);
+        row(header, global ? "Как в Telegram" : "Использовать общий язык", "Сбросить выбор",null,()->choose(null));
+        search=new EditText(body.getContext());
+        search.setHint("Язык или код");
+        search.setSingleLine();
+        search.setTextColor(ink);
+        search.setHintTextColor(muted);
+        search.setPadding(dp(16),dp(14),dp(16),dp(14));
+        header.addView(search,-1,-2);
+        list=card("Языки и пакеты");
+        search.addTextChangedListener(new TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+            public void onTextChanged(CharSequence s,int start,int before,int count){}
+            public void afterTextChanged(Editable e){ render(); }
+        });
+        render();
+        refresh();
+    }
+    private void choose(String code) {
+        MessagesController.getGlobalMainSettings().edit().putString(key,code).apply();
+        render();
+    }
+    private void refresh() {
+        int id=++request;
+        models.getDownloadedModels(TranslateRemoteModel.class).addOnCompleteListener(t->{
+            if(destroyed || id!=request) return;
+            if(t.isSuccessful()){
+                available.clear();
+                for(TranslateRemoteModel m:t.getResult()) available.add(m.getLanguage());
+                render();
+            } else toast("Не удалось прочитать список пакетов");
+        });
+    }
+    private void render() {
+        String selected=MessagesController.getGlobalMainSettings().getString(key,null);
+        summary.setText((key.equals(key(0,0))?"Общий язык":"Язык этого чата")+" · "+
+            (selected==null?"по умолчанию":name(selected))+"\nИсходный язык определяется автоматически");
+        String q=search.getText().toString().trim().toLowerCase(Locale.ROOT);
+        list.removeAllViews();
+        for(String code:languages){
+            Locale l=Locale.forLanguageTag(code);
+            String terms=name(code)+" "+l.getDisplayLanguage(l)+" "+l.getDisplayLanguage(Locale.ENGLISH)+" "+code;
+            if(!terms.toLowerCase(Locale.ROOT).contains(q)) continue;
+            String state=code.equals("en")?"Базовый язык":busy.contains(code)?"Обработка…":available.contains(code)?"Загружен":"По запросу";
+            row(list,(code.equals(selected)?"✓  ":"")+name(code),code+" · "+state,null,()->options(code));
+        }
+        if(list.getChildCount()==0) row(list,"Язык не найден","Показаны языки локального перевода ML Kit",null,null);
+    }
+    private void options(String code) {
+        if(busy.contains(code)) return;
+        boolean remove=available.contains(code);
+        String[] actions=code.equals("en")?new String[]{"Выбрать"}:
+            new String[]{"Выбрать",remove?"Удалить пакет":"Скачать пакет по Wi-Fi"};
+        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle(name(code)).setItems(actions,(d,i)->{
+            if(i==0){ choose(code); return; }
+            if(!busy.add(code)) return;
+            render();
+            TranslateRemoteModel m=new TranslateRemoteModel.Builder(code).build();
+            com.google.android.gms.tasks.Task<Void> task=remove?models.deleteDownloadedModel(m):
+                models.download(m,new DownloadConditions.Builder().requireWifi().build());
+            task.addOnCompleteListener(t->{
+                busy.remove(code);
+                if(destroyed) return;
+                if(!t.isSuccessful()) toast("Не удалось изменить пакет");
+                render();
+                refresh();
+            });
+        }).create());
+    }
+    private void toast(String s) {
+        if(getParentActivity()!=null) Toast.makeText(getParentActivity(),s,Toast.LENGTH_SHORT).show();
+    }
+    @Override public void onFragmentDestroy() {
+        destroyed=true;
+        super.onFragmentDestroy();
+    }
+}

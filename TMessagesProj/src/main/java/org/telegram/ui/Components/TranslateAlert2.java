@@ -373,8 +373,9 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
         }
 
         final int generation = ++translationGeneration;
-        if (org.telegram.ui.DGramSettingsActivity.localTranslation() && reqText != null && reqText.length() > 0 && toLanguage != null && !reqSum && reqRichMessage == null) {
-            translateOnDevice(generation);
+        if (org.telegram.ui.DGramSettingsActivity.localTranslation() && !reqSum) {
+            if (reqText != null && reqText.length() > 0 && toLanguage != null && reqRichMessage == null) translateOnDevice(generation);
+            else localTranslationError(generation);
             return;
         }
 
@@ -514,6 +515,10 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/96.0.4664.55 Safari/537.36"
     };
     private void translateAlt() {
+        localTranslationError(translationGeneration);
+    }
+
+    private void unusedAlternativeTranslator() {
         final String text = reqText == null ? "" : reqText.toString();
         String _fromLng = fromLanguage;
         if (_fromLng != null) {
@@ -1846,6 +1851,10 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
     }
 
     public static TranslateAlert2 showAlert(Context context, BaseFragment fragment, int currentAccount, TLRPC.InputPeer peer, int msgId, boolean sum, String fromLanguage, String toLanguage, CharSequence text, ArrayList<TLRPC.MessageEntity> entities, boolean noforwards, Utilities.CallbackReturn<URLSpan, Boolean> onLinkPress, Runnable onDismiss) {
+        if (!sum && org.telegram.ui.DGramSettingsActivity.localTranslation() && fragment instanceof org.telegram.ui.ChatActivity) {
+            toLanguage = org.telegram.ui.DGramLanguages.target(currentAccount, ((org.telegram.ui.ChatActivity)fragment).getDialogId(), toLanguage);
+            fromLanguage = "und";
+        }
         TranslateAlert2 alert = new TranslateAlert2(context, fromLanguage, toLanguage, text, entities, peer, msgId, sum, null, null) {
             @Override
             public void dismiss() {
