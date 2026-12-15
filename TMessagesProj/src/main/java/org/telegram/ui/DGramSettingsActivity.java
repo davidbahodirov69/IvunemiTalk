@@ -1,17 +1,14 @@
 package org.telegram.ui;
 
 import android.content.SharedPreferences;
-import android.view.View;
+import android.widget.LinearLayout;
+
 import org.telegram.messenger.MediaController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.ui.ActionBar.AlertDialog;
-import org.telegram.ui.Components.UItem;
-import org.telegram.ui.Components.UniversalAdapter;
-import org.telegram.ui.Components.UniversalFragment;
-import java.util.ArrayList;
 
-public class DGramSettingsActivity extends UniversalFragment {
+public class DGramSettingsActivity extends RosePage {
     private static final String[] VIDEO = {"Автоматически", "Компактное", "Сбалансированное", "Максимальное"};
     private static SharedPreferences prefs() { return MessagesController.getGlobalMainSettings(); }
     public static boolean originalPhotos() { return prefs().getBoolean("dgram.originalPhotos", true); }
@@ -28,7 +25,7 @@ public class DGramSettingsActivity extends UniversalFragment {
             input.setText(DGramPalette.color(i));
             input.selectAll();
             input.setTextColor(org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_dialogTextBlack));
-            input.setHint("#FF85B3");
+            input.setHint("#EC86B1");
             input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(7)});
             showDialog(new AlertDialog.Builder(getParentActivity()).setTitle(DGramPalette.LABELS[i]).setView(input)
                     .setPositiveButton("Применить", (d, which) -> {
@@ -38,34 +35,52 @@ public class DGramSettingsActivity extends UniversalFragment {
                             return;
                         }
                         DGramPalette.save(i, value.startsWith("#") ? value : "#" + value);
-                        org.telegram.ui.ActionBar.Theme.switchThemeWithReveal(org.telegram.ui.ActionBar.Theme.getTheme("DGram"), org.telegram.ui.ActionBar.Theme.isCurrentThemeNight(), -1, null);
+                        applyRose();
                     }).setNegativeButton("Отмена", null).create());
         }).create());
     }
 
     public static boolean leftButtons() { return prefs().getBoolean("dgram.leftButtons", false); }
 
-    @Override protected CharSequence getTitle() { return "Настройки DGram"; }
-    @Override protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
-        items.add(UItem.asHeader("Внешний вид"));
-        items.add(UItem.asButton(10, "Палитра DGram"));
-        items.add(UItem.asCheck(11, "Кнопки чатов слева").setChecked(leftButtons()));
-        items.add(UItem.asButton(1, "Цвета, темы, фон и скругления"));
-        items.add(UItem.asCheck(2, "Анимации переходов").setChecked(SharedConfig.animationsEnabled()));
-        items.add(UItem.asButton(3, "Вкладки, порядок и папки"));
-        items.add(UItem.asHeader("Медиа"));
-        items.add(UItem.asButton(4, "Качество кружков"));
-        items.add(UItem.asButton(5, "Голос и шумоподавление"));
-        items.add(UItem.asCheck(6, "Фото как файл по умолчанию").setChecked(originalPhotos()));
-        items.add(UItem.asButton(7, "Сжатие видео", VIDEO[videoPreset()]));
-        items.add(UItem.asHeader("Переписка"));
-        items.add(UItem.asCheck(8, "Перевод сообщений на устройстве").setChecked(localTranslation()));
-        items.add(UItem.asShadow("Для первого перевода языковой пары понадобится интернет, чтобы скачать модель."));
-        items.add(UItem.asButton(9, "Скрытые чаты под кодом"));
+    private void applyRose() {
+        org.telegram.ui.ActionBar.Theme.switchThemeWithReveal(org.telegram.ui.ActionBar.Theme.getTheme("DGram"), org.telegram.ui.ActionBar.Theme.isCurrentThemeNight(), -1, null);
     }
-    @Override protected void onClick(UItem item, View view, int position, float x, float y) {
-        switch (item.id) {
-            case 10: editPalette(); break;
+
+    @Override String title() { return "Настройки DGram"; }
+    @Override void populate() {
+        body.removeAllViews();
+        brand(card(null), "Black Rose");
+        LinearLayout design = card("Оформление");
+        row(design, "Палитра DGram", "Фон, панели, акценты и текст", null, this::editPalette);
+        row(design, "Темы, фон и скругления", null, null, () -> select(1));
+        row(design, "Кнопки чатов слева", null, leftButtons(), () -> select(11));
+        row(design, "Анимации переходов", null, SharedConfig.animationsEnabled(), () -> select(2));
+        row(design, "Вкладки и папки", "Порядок и фильтры", null, () -> select(3));
+        row(design, "Вернуть Black Rose", "Сбросить шесть цветов палитры", null, () ->
+            showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Восстановить цвета Black Rose?")
+            .setPositiveButton("Восстановить",(d,w)->{DGramPalette.reset(); applyRose();})
+            .setNegativeButton("Отмена",null).create()));
+        LinearLayout media = card("Качество медиа");
+        row(media, "Фото без сжатия", "Как файл, когда это разрешено", originalPhotos(), () -> select(6));
+        row(media, "Видеосообщения", "Разрешение, частота и битрейт", null, () -> select(4));
+        row(media, "Голосовые", "Запись и шумоподавление", null, () -> select(5));
+        row(media, "Сжатие видео", VIDEO[videoPreset()], null, () -> select(7));
+        LinearLayout chats = card("Переписка");
+        row(chats, "Локальный перевод", "Вручную. Для загрузки модели нужен интернет", localTranslation(), () -> select(8));
+        row(chats, "Скрытые чаты", "Код приложения защищает список только на этом устройстве", null, () -> select(9));
+        LinearLayout info = card("Приложение");
+        row(info, "О DGram", "Неофициальный клиент Telegram", null, () -> {
+            try {
+                android.app.Activity a=getParentActivity();
+                android.content.pm.PackageInfo p=a.getPackageManager().getPackageInfo(a.getPackageName(),0);
+                showDialog(new AlertDialog.Builder(a).setTitle("DGram").setMessage("Неофициальный клиент Telegram\nВерсия "+p.versionName+" ("+p.versionCode+")\nTelegram for Android · GNU GPL v2 или новее")
+                    .setPositiveButton("Закрыть", null).create());
+            } catch (android.content.pm.PackageManager.NameNotFoundException ignored) {}
+        });
+    }
+
+    private void select(int id) {
+        switch (id) {
             case 11: prefs().edit().putBoolean("dgram.leftButtons", !leftButtons()).apply(); break;
             case 1: presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_BASIC)); break;
             case 2:
@@ -80,7 +95,7 @@ public class DGramSettingsActivity extends UniversalFragment {
             case 7:
                 showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Сжатие видео").setItems(VIDEO, (dialog, index) -> {
                     prefs().edit().putInt("dgram.video", index).apply();
-                    listView.adapter.update(false);
+                    populate();
                 }).create());
                 break;
             case 8: prefs().edit().putBoolean("dgram.localTranslation", !localTranslation()).apply(); break;
@@ -94,7 +109,6 @@ public class DGramSettingsActivity extends UniversalFragment {
                 }
                 break;
         }
-        listView.adapter.update(false);
+        populate();
     }
-    @Override protected boolean onLongClick(UItem item, View view, int position, float x, float y) { return false; }
 }
