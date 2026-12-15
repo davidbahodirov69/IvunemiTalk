@@ -1,0 +1,27 @@
+name: DGram Android code check
+on:
+  push:
+    branches: [dgram/black-rose]
+    paths: [.github/workflows/dgram-check.yml]
+permissions:
+  contents: read
+jobs:
+  java:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Generate launcher resources
+        run: java -Djava.awt.headless=true Tools/DGram/DGramIcons.java
+      - name: Compile library and merge release manifest without building an APK
+        shell: bash
+        run: |
+          set -eo pipefail
+          bash gradlew -PdgramArm64 '-Dorg.gradle.jvmargs=-Xmx3800m -XX:MaxMetaspaceSize=768m -XX:+UseParallelGC -Dfile.encoding=UTF-8' --max-workers=2 :TMessagesProj:compileDebugJavaWithJavac :TMessagesProj_App:processAfatReleaseMainManifest --console=plain

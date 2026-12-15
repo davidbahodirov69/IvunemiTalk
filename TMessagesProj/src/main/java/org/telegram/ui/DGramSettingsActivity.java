@@ -70,6 +70,7 @@ public class DGramSettingsActivity extends RosePage {
         row(chats, "Локальный перевод", "Вручную. Для загрузки модели нужен интернет", localTranslation(), () -> select(8));
         row(chats, "Скрытые чаты", "Код приложения защищает список только на этом устройстве", null, () -> select(9));
         LinearLayout info = card("Приложение");
+        row(info, "Обновления DGram", "Версии и установка", null, () -> presentFragment(new DGramUpdates()));
         row(info, "О DGram", "Неофициальный клиент Telegram", null, () -> {
             try {
                 android.app.Activity a=getParentActivity();
