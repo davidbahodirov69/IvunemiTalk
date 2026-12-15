@@ -6856,6 +6856,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         filterTabsView.addTab(a, filter.localId, filter.name, filter.entities, filter.title_noanimate, false, filters.get(a).locked);
                     }
                 }
+                if (!onlySelect && initialDialogsType == DIALOGS_TYPE_DEFAULT) {
+                    for(int k=0;k<filters.size();k++){
+                        FilterTabsView.Tab chip=filterTabsView.getTab(k);
+                        if(chip!=null) {
+                            chip.rose = true;
+                            chip.roseColor = DGramFolders.tint(currentAccount,filters.get(k).id);
+                        }
+                    }
+                }
                 if (stableId >= 0) {
                     if (selectWithStableId) {
                         if (!filterTabsView.selectTabWithStableId(stableId)) {
@@ -7032,8 +7041,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         listViews.moved();
     }
 
+    private int roseRevision = -1;
     private void positionDGramButtons() {
         if (floatingButton3 == null || floatingButtonStories == null) return;
+        if (initialDialogsType == DIALOGS_TYPE_DEFAULT && !onlySelect)
+            floatingButton3.setRoseRadius(DGramNavigation.buttonRadius());
         FrameLayout.LayoutParams main = FragmentFloatingButton.createDefaultLayoutParams();
         FrameLayout.LayoutParams stories = FragmentFloatingButton.createSubButtonLayoutParams();
         if (DGramSettingsActivity.leftButtons()) {
@@ -7049,6 +7061,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     public void onResume() {
         super.onResume();
         positionDGramButtons();
+        if (filterTabsView != null && !onlySelect && roseRevision != DGramFolders.revision(currentAccount)) {
+            roseRevision = DGramFolders.revision(currentAccount);
+            updateFilterTabs(true,false);
+        }
         listViewTick();
         if (dialogStoriesCell != null) {
             dialogStoriesCell.onResume();
@@ -13594,6 +13610,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         ItemOptions io = ItemOptions.makeOptions(this, optionsItem);
         io.setColors(getThemedColor(Theme.key_actionBarDefaultTitle), getThemedColor(Theme.key_actionBarDefaultTitle));
         io.setDimAlpha(0x08);
+        if (!onlySelect && folderId==0 && communityId==0) {
+            io.add(R.drawable.msg_folders, "Папки", () -> presentFragment(new DGramFolders(this::scrollToFolder)));
+            io.add(R.drawable.dgram_mark, "Настройки DGram", () -> presentFragment(new DGramSettingsActivity()));
+            io.addGap();
+        }
 
         final Activity activity = getParentActivity();
         final LaunchActivity launchActivity;

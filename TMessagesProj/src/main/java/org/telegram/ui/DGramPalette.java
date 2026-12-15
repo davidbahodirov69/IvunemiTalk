@@ -25,6 +25,11 @@ public final class DGramPalette {
         set(colors, 3, Theme.key_chat_outBubble);
         set(colors, 5, Theme.key_chats_message, Theme.key_chats_date, Theme.key_windowBackgroundWhiteGrayText, Theme.key_actionBarDefaultSubtitle);
         set(colors, 2, Theme.key_dialogButton, Theme.key_switchTrackChecked, Theme.key_windowBackgroundWhiteValueText, Theme.key_featuredStickers_addButton);
+        set(colors, 2, Theme.key_glass_tabSelected, Theme.key_glass_tabSelectedText, Theme.key_actionBarTabLine,
+            Theme.key_chat_messagePanelIcons, Theme.key_chats_tabUnreadUnactiveBackground, Theme.key_glass_defaultIcon);
+        set(colors, 4, Theme.key_glass_tabUnselected);
+        set(colors, 5, Theme.key_chat_messagePanelHint);
+        set(colors, 1, Theme.key_chats_tabUnreadActiveBackground);
         int foreground = androidx.core.graphics.ColorUtils.calculateLuminance(Color.parseColor(color(2))) > .179 ? Color.BLACK : Color.WHITE;
         colors.put(Theme.key_chats_actionIcon, foreground);
         colors.put(Theme.key_chats_unreadCounterText, foreground);

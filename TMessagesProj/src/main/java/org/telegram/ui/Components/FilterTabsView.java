@@ -122,6 +122,8 @@ public class FilterTabsView extends FrameLayout {
     }
 
     public class Tab {
+        public boolean rose;
+        public int roseColor;
         public int id;
         public CharSequence title;
         public int titleWidth;
@@ -360,6 +362,26 @@ public class FilterTabsView extends FrameLayout {
                 } else {
                     textPaint.setColor(ColorUtils.blendARGB(color1, color2, animationValue));
                 }
+            }
+            if (currentTab.rose && !isEditing) {
+                int accent = currentTab.roseColor != 0 ? currentTab.roseColor :
+                        Theme.getColor(Theme.key_chats_actionBackground, resourcesProvider);
+                boolean moving = animatingIndicator || manualScrollingToId != -1;
+                float fraction = currentTab.id==id1 ? (moving ? animatingIndicatorProgress : 1f) :
+                        (moving && currentTab.id==id2 ? 1f-animatingIndicatorProgress : 0f);
+                int surface = Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider);
+                int ink = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
+                int activeInk = ColorUtils.calculateLuminance(accent)>.179 ? 0xff120c11 : 0xffffffff;
+                float inset = dp(2);
+                float y = Math.max(0,(getHeight()-dp(34))/2f);
+                roseChipPaint.setStyle(Paint.Style.FILL);
+                roseChipPaint.setColor(ColorUtils.blendARGB(ColorUtils.setAlphaComponent(surface,228),accent,fraction));
+                canvas.drawRoundRect(inset,y,getWidth()-inset,getHeight()-y,dp(17),dp(17),roseChipPaint);
+                roseChipPaint.setStyle(Paint.Style.STROKE);
+                roseChipPaint.setStrokeWidth(Math.max(1,dp(.5f)));
+                roseChipPaint.setColor(ColorUtils.setAlphaComponent(accent,currentTab.roseColor!=0?150:56));
+                canvas.drawRoundRect(inset,y,getWidth()-inset,getHeight()-y,dp(17),dp(17),roseChipPaint);
+                textPaint.setColor(ColorUtils.blendARGB(ink,activeInk,fraction));
             }
             emojiColorFilter = new PorterDuffColorFilter(textPaint.getColor(), PorterDuff.Mode.SRC_IN);
 
@@ -787,6 +809,7 @@ public class FilterTabsView extends FrameLayout {
     public final TextPaint textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint textCounterPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final Paint deletePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint roseChipPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint counterPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private ColorFilter emojiColorFilter = new PorterDuffColorFilter(0, PorterDuff.Mode.SRC_IN);
 
@@ -1586,6 +1609,7 @@ public class FilterTabsView extends FrameLayout {
     }
 
     private void drawSelector(Canvas canvas) {
+        if (!isEditing && !tabs.isEmpty() && tabs.get(0).rose) return;
         final int height = getMeasuredHeight();
         selectorDrawable.setAlpha((int) (255 * listView.getAlpha()));
         float indicatorX = 0;

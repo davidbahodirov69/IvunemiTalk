@@ -148,6 +148,14 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
     private BlurredBackgroundDrawable iBlur3Background;
     private BlurredBackgroundColorProviderThemed iBlur3ColorProviderTabs;
 
+    private int roseRadius;
+    public void setRoseRadius(int radius) {
+        if (roseRadius == radius || isSubButton) return;
+        roseRadius = radius;
+        themedBackground = null;
+        updateColors();
+    }
+
     private Drawable themedBackground;
     private int themedIconColor;
     private boolean themedIconColorSet;
@@ -210,7 +218,7 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
             } else {
                 themedBackgroundColor = color;
                 themedBackgroundPressedColor = pressedColor;
-                setBackground(themedBackground = Theme.createSimpleSelectorCircleDrawable(dp(48), color, pressedColor));
+                setBackground(themedBackground = roseRadius==0 ? Theme.createSimpleSelectorCircleDrawable(dp(48), color, pressedColor) : Theme.createSimpleSelectorRoundRectDrawable(dp(roseRadius),color,pressedColor));
             }
         }
     }
