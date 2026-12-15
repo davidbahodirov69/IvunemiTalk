@@ -152,7 +152,7 @@ public class AppIconsSelectorCell extends RecyclerListView implements Notificati
     @SuppressLint("NotifyDataSetChanged")
     private void updateIconsVisibility() {
         availableIcons.clear();
-        availableIcons.addAll(Arrays.asList(LauncherIconController.LauncherIcon.values()));
+        availableIcons.addAll(Arrays.asList(LauncherIconController.LauncherIcon.DEFAULT, LauncherIconController.LauncherIcon.VINTAGE, LauncherIconController.LauncherIcon.AQUA));
         if (MessagesController.getInstance(currentAccount).premiumFeaturesBlocked()) {
             for (int i = 0; i < availableIcons.size(); i++) {
                 if (availableIcons.get(i).premium) {
@@ -292,7 +292,7 @@ public class AppIconsSelectorCell extends RecyclerListView implements Notificati
 
             MarginLayoutParams params = (MarginLayoutParams) titleView.getLayoutParams();
             if (icon.premium && !UserConfig.hasPremiumOnAccounts()) {
-                SpannableString str = new SpannableString("d " + LocaleController.getString(icon.title));
+                SpannableString str = new SpannableString("d " + icon.displayName());
                 ColoredImageSpan span = new ColoredImageSpan(R.drawable.msg_mini_premiumlock);
                 span.setTopOffset(1);
                 span.setSize(AndroidUtilities.dp(13));
@@ -302,7 +302,7 @@ public class AppIconsSelectorCell extends RecyclerListView implements Notificati
                 titleView.setText(str);
             } else {
                 params.rightMargin = 0;
-                titleView.setText(LocaleController.getString(icon.title));
+                titleView.setText(icon.displayName());
             }
             setSelected(LauncherIconController.isEnabled(icon), false);
         }

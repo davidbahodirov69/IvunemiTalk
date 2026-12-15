@@ -1,0 +1,5 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/dgram_back"/>
+    <item android:left="4dp" android:top="4dp" android:right="4dp" android:bottom="4dp" android:drawable="@drawable/dgram_foreground"/>
+    <item android:left="22dp" android:top="22dp" android:right="22dp" android:bottom="22dp"><shape android:shape="oval"><stroke android:width="1dp" android:color="#99EC86B1"/></shape></item>
+</layer-list>

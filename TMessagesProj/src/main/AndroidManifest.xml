@@ -140,8 +140,8 @@
             android:enabled="false"
             android:name="org.telegram.messenger.VintageIcon"
             android:targetActivity="org.telegram.ui.LaunchActivity"
-            android:icon="@drawable/dgram_launcher"
-            android:roundIcon="@drawable/dgram_launcher"
+            android:icon="@drawable/dgram_frame_launcher"
+            android:roundIcon="@drawable/dgram_frame_launcher"
             android:exported="true">
 
             <intent-filter>
@@ -156,8 +156,8 @@
             android:enabled="false"
             android:name="org.telegram.messenger.AquaIcon"
             android:targetActivity="org.telegram.ui.LaunchActivity"
-            android:icon="@drawable/dgram_launcher"
-            android:roundIcon="@drawable/dgram_launcher"
+            android:icon="@drawable/dgram_compact_launcher"
+            android:roundIcon="@drawable/dgram_compact_launcher"
             android:exported="true">
 
             <intent-filter>
