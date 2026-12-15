@@ -41,6 +41,95 @@ public final class DGramPalette {
         set(colors, 4, Theme.key_glass_tabUnselected);
         set(colors, 5, Theme.key_chat_messagePanelHint);
         set(colors, 1, Theme.key_chats_tabUnreadActiveBackground);
+        set(colors, 0, Theme.key_player_background,
+            Theme.key_actionBarDefaultArchived,
+            Theme.key_chats_menuBackground,
+            Theme.key_login_progressInner,
+            Theme.key_voipgroup_actionBar,
+            Theme.key_voipgroup_listViewBackground,
+            Theme.key_chat_emojiPanelBackground);
+        set(colors, 1, Theme.key_dialogSearchBackground,
+            Theme.key_chats_menuTopBackground,
+            Theme.key_actionBarDefaultSubmenuBackground,
+            Theme.key_chats_archiveBackground,
+            Theme.key_chats_archivePullDownBackground,
+            Theme.key_voipgroup_dialogBackground,
+            Theme.key_player_progressBackground,
+            Theme.key_chat_attachPhotoBackground);
+        set(colors, 2, Theme.key_login_progressOuter,
+            Theme.key_windowBackgroundWhiteBlueText2,
+            Theme.key_windowBackgroundWhiteBlueText3,
+            Theme.key_windowBackgroundWhiteBlueText4,
+            Theme.key_windowBackgroundWhiteBlueText5,
+            Theme.key_windowBackgroundWhiteBlueText6,
+            Theme.key_windowBackgroundWhiteBlueText7,
+            Theme.key_windowBackgroundWhiteBlueIcon,
+            Theme.key_windowBackgroundWhiteBlueHeader,
+            Theme.key_windowBackgroundWhiteBlueButton,
+            Theme.key_player_progress,
+            Theme.key_player_buttonActive,
+            Theme.key_inappPlayerPlayPause,
+            Theme.key_chats_archiveIcon,
+            Theme.key_chats_menuItemIcon,
+            Theme.key_actionBarDefaultArchivedIcon,
+            Theme.key_dialogSearchIcon,
+            Theme.key_chat_attachActiveTab,
+            Theme.key_checkboxSquareBackground,
+            Theme.key_checkbox,
+            Theme.key_radioBackgroundChecked,
+            Theme.key_windowBackgroundChecked,
+            Theme.key_progressCircle,
+            Theme.key_chat_inAudioProgress,
+            Theme.key_chat_inVoiceSeekbarFill,
+            Theme.key_chat_inAudioSeekbarFill,
+            Theme.key_chat_inFileProgress,
+            Theme.key_chat_inReplyLine,
+            Theme.key_chat_inReplyNameText,
+            Theme.key_chat_messagePanelSend,
+            Theme.key_chat_emojiPanelIconSelected,
+            Theme.key_voipgroup_listeningText,
+            Theme.key_dialogTextLink,
+            Theme.key_dialogTextBlue2,
+            Theme.key_dialogTextBlue4);
+        set(colors, 4, Theme.key_player_actionBarTitle,
+            Theme.key_player_button,
+            Theme.key_profile_title,
+            Theme.key_chats_nameArchived,
+            Theme.key_chats_menuItemText,
+            Theme.key_chats_menuName,
+            Theme.key_dialogSearchText,
+            Theme.key_actionBarDefaultSearch,
+            Theme.key_actionBarDefaultArchivedTitle,
+            Theme.key_actionBarDefaultArchivedSearch,
+            Theme.key_actionBarDefaultSubmenuItem,
+            Theme.key_dialogTextBlack,
+            Theme.key_voipgroup_nameText,
+            Theme.key_voipgroup_actionBarItems);
+        set(colors, 5, Theme.key_player_time,
+            Theme.key_player_actionBarSubtitle,
+            Theme.key_profile_status,
+            Theme.key_actionBarDefaultSearchPlaceholder,
+            Theme.key_chats_messageArchived,
+            Theme.key_chats_menuPhone,
+            Theme.key_dialogSearchHint,
+            Theme.key_windowBackgroundWhiteHintText,
+            Theme.key_dialogTextGray,
+            Theme.key_dialogTextGray2,
+            Theme.key_dialogTextGray3,
+            Theme.key_dialogTextGray4,
+            Theme.key_actionBarDefaultSubmenuItemIcon,
+            Theme.key_chat_attachUnactiveTab,
+            Theme.key_voipgroup_lastSeenText);
+        int accent=Color.parseColor(color(2));
+        int base=Color.parseColor(color(0));
+        int label=RosePage.readable(Color.WHITE,accent);
+        colors.put(Theme.key_checkboxSquareCheck,label);
+        colors.put(Theme.key_checkboxCheck,label);
+        colors.put(Theme.key_listSelector,(accent & 0xffffff)|0x24000000);
+        colors.put(Theme.key_actionBarDefaultSelector,(accent & 0xffffff)|0x30000000);
+        colors.put(Theme.key_player_progressCachedBackground,androidx.core.graphics.ColorUtils.blendARGB(base,accent,.4f));
+        colors.put(Theme.key_chats_actionPressedBackground,androidx.core.graphics.ColorUtils.blendARGB(Color.parseColor(color(7)),base,.12f));
+        colors.put(Theme.key_featuredStickers_addButtonPressed,androidx.core.graphics.ColorUtils.blendARGB(accent,base,.12f));
         set(colors,6,Theme.key_chat_inBubble);
         set(colors,7,Theme.key_chats_actionBackground,Theme.key_chat_messagePanelSend);
         set(colors,8,Theme.key_actionBarTabLine,Theme.key_chats_unreadCounter);
@@ -50,7 +139,7 @@ public final class DGramPalette {
         int foreground = androidx.core.graphics.ColorUtils.calculateLuminance(Color.parseColor(color(7))) > .179 ? Color.BLACK : Color.WHITE;
         colors.put(Theme.key_chats_actionIcon, foreground);
         colors.put(Theme.key_chats_unreadCounterText, RosePage.readable(Color.WHITE,Color.parseColor(color(8))));
-        colors.put(Theme.key_featuredStickers_buttonText, foreground);
+        colors.put(Theme.key_featuredStickers_buttonText, label);
         int bubble = Color.parseColor(color(3));
         boolean light = androidx.core.graphics.ColorUtils.calculateLuminance(bubble) > 0.179;
         colors.put(Theme.key_chat_messageTextOut, light ? 0xff21151c : Color.WHITE);

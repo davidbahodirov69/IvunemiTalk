@@ -2924,8 +2924,9 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
                 return new WrappedResourceProvider(resourcesProvider) {
                     @Override
                     public void appendColors() {
-                        sparseIntArray.append(Theme.key_dialogBackground, 0xFF1F1F1F);
-                        sparseIntArray.append(Theme.key_windowBackgroundGray, 0xFF333333);
+                        boolean blackRose=Theme.getActiveTheme()!=null && "dgram.attheme".equals(Theme.getActiveTheme().assetName);
+                        sparseIntArray.append(Theme.key_dialogBackground, blackRose?Theme.getColor(Theme.key_dialogBackground):0xFF1F1F1F);
+                        sparseIntArray.append(Theme.key_windowBackgroundGray,blackRose?Theme.getColor(Theme.key_windowBackgroundGray):0xFF333333);
                     }
                 };
             }

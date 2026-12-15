@@ -44,6 +44,9 @@ public final class DGramNavigation extends RosePage {
             });
         }
         LinearLayout layout=card("Список чатов");
+        row(layout,"Ответ свайпом","В переписке",store().getBoolean("dgram.swipe",true),()->{
+            store().edit().putBoolean("dgram.swipe",!store().getBoolean("dgram.swipe",true)).apply();populate();
+        });
         row(layout,"Форма аватарок",avatar()==28?"Круг":avatar()==16?"Скруглённая":"Квадрат",null,()->
             choose("Аватарки","dgram.avatar",new int[]{28,16,5}));
         row(layout,"Кнопка нового чата",buttonRadius()==24?"Круг":buttonRadius()==17?"Скруглённая":"Квадрат",null,()->

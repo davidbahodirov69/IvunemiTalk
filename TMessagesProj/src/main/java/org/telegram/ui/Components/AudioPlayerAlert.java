@@ -282,6 +282,13 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         }
     };
 
+    private void dgramSeek(int seconds){
+        MediaController player=MediaController.getInstance();
+        MessageObject track=player.getPlayingMessageObject();
+        if(track==null || !track.isMusic() || !(track.getDuration()>0))return;
+        float next=track.audioProgress+seconds/(float)track.getDuration();
+        player.seekToProgress(track,Math.max(0f,Math.min(.999f,next)));
+    }
     public AudioPlayerAlert(final Context context, Theme.ResourcesProvider resourcesProvider) {
         super(context, true, resourcesProvider);
         doNotOverlayNavigationBar = true;
@@ -688,14 +695,18 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         timeTextView.setTextSize(12);
         timeTextView.setText("0:00");
         ThemeBind.textColor(timeTextView, Theme.key_player_time, resourcesProvider);
-        timeTextView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        timeTextView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        timeTextView.setContentDescription("Назад на 15 секунд");
+        timeTextView.setOnClickListener(v->dgramSeek(-15));
         playerLayout.addView(timeTextView, LayoutHelper.createFrame(100, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT, 20, 98, 0, 0));
 
         durationTextView = new TextView(context);
         durationTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
         ThemeBind.textColor(durationTextView, Theme.key_player_time, resourcesProvider);
         durationTextView.setGravity(Gravity.CENTER);
-        durationTextView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        durationTextView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        durationTextView.setContentDescription("Вперёд на 15 секунд");
+        durationTextView.setOnClickListener(v->dgramSeek(15));
         playerLayout.addView(durationTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.RIGHT, 0, 96, 20, 0));
 
         playbackSpeedButton = new ActionBarMenuItem(context, null, 0, getThemedColor(Theme.key_player_time), false, resourcesProvider);

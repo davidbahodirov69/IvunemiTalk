@@ -365,7 +365,7 @@ public class FilterTabsView extends FrameLayout {
             }
             if (currentTab.rose && !isEditing) {
                 int accent = currentTab.roseColor != 0 ? currentTab.roseColor :
-                        Theme.getColor(Theme.key_chats_actionBackground, resourcesProvider);
+                        Theme.getColor(Theme.key_actionBarTabLine, resourcesProvider);
                 boolean moving = animatingIndicator || manualScrollingToId != -1;
                 float fraction = currentTab.id==id1 ? (moving ? animatingIndicatorProgress : 1f) :
                         (moving && currentTab.id==id2 ? 1f-animatingIndicatorProgress : 0f);
