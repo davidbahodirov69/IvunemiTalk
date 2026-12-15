@@ -156,14 +156,7 @@ public class DGramSettingsActivity extends RosePage {
                 }).create());
                 break;
             case 8: prefs().edit().putBoolean("dgram.localTranslation", !localTranslation()).apply(); break;
-            case 9:
-                if (SharedConfig.passcodeHash.isEmpty()) {
-                    presentFragment(PasscodeActivity.determineOpenFragment());
-                } else {
-                    PasscodeActivity gate = new PasscodeActivity(PasscodeActivity.TYPE_ENTER_CODE_TO_MANAGE_SETTINGS);
-                    gate.setOnEnteredCode(() -> presentFragment(new DGramVaultActivity()));
-                    presentFragment(gate);
-                }
+            case 9: DGramVaultActivity.enter(this);
                 break;
         }
         populate();

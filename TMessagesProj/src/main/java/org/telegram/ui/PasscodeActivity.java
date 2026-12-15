@@ -308,6 +308,11 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                         return;
                     }
                     if (position == disablePasscodeRow) {
+                        if(DGramVaultActivity.anyHidden()){
+                            showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Скрытые чаты")
+                                .setMessage("Сначала верните скрытые чаты всех аккаунтов в обычный список. Код нужен для защиты папок.")
+                                .setPositiveButton("Понятно",null).create());return;
+                        }
                         AlertDialog alertDialog = new AlertDialog.Builder(getParentActivity())
                                 .setTitle(LocaleController.getString(R.string.DisablePasscode))
                                 .setMessage(LocaleController.getString(R.string.DisablePasscodeConfirmMessage))

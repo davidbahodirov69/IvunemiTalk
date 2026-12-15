@@ -156,7 +156,7 @@ public final class DGramIncoming {
             if(!valid() || layout==null)return;
             int save=canvas.save();
             canvas.translate(dp(48),cell.getHeight()-height);
-            int panel=Theme.getColor(Theme.key_dialogBackground);
+            int panel=Theme.getColor(Theme.key_dialogBackground)|0xff000000;
             paint.setColor(panel);
             canvas.drawRoundRect(0,dp(3),width+dp(24),height-dp(4),dp(16),dp(16),paint);
             paint.setColor(RosePage.readable(Theme.getColor(Theme.key_dialogButton),panel));

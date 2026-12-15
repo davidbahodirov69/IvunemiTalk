@@ -6815,8 +6815,21 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.activityPermissionsGranted, requestCode, permissions, grantResults);
     }
 
+    private boolean vaultOpen(){
+        return !SharedConfig.passcodeHash.isEmpty() && (hasPrivateChat(mainFragmentsStack) ||
+            hasPrivateChat(rightFragmentsStack) || hasPrivateChat(layerFragmentsStack));
+    }
+    private final Runnable lockVaultOnIdle=()->{
+        if(vaultOpen() && !SharedConfig.appLocked && !SharedConfig.isWaitingForPasscodeEnter)
+            showPasscodeActivity(SharedConfig.useFingerprintLock,false,-1,-1,null,null);
+    };
+    void resetVaultTimer(){
+        AndroidUtilities.cancelRunOnUIThread(lockVaultOnIdle);
+        if(vaultOpen())AndroidUtilities.runOnUIThread(lockVaultOnIdle,1000L*DGramVaultActivity.seconds());
+    }
     @Override
     public void onUserInteraction() {
+        resetVaultTimer();
         super.onUserInteraction();
         voipLaunchedInBackground = false;
     }
@@ -6825,7 +6838,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     protected void onPause() {
         super.onPause();
         isResumed = false;
-        if (!SharedConfig.passcodeHash.isEmpty() && (hasPrivateChat(mainFragmentsStack) || hasPrivateChat(rightFragmentsStack) || hasPrivateChat(layerFragmentsStack))) {
+        AndroidUtilities.cancelRunOnUIThread(lockVaultOnIdle);
+        if (vaultOpen()) {
             showPasscodeActivity(false, false, -1, -1, null, null);
         }
         WidgetMedia.onAppPaused(true);
@@ -6880,6 +6894,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     }
 
     private boolean hasPrivateChat(ArrayList<BaseFragment> stack) {
+        if(stack==null)return false;
         for (BaseFragment f : stack) {
             if (f instanceof DGramVaultActivity || f instanceof ChatActivity && ((ChatActivity) f).dgramAuthorizedDialog != 0) return true;
         }
@@ -7153,6 +7168,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         super.onResume();
         WidgetMedia.onAppPaused(false);
         isResumed = true;
+        resetVaultTimer();
         PipCoordinator.getInstance().onActivityResume(this);
         if (onResumeStaticCallback != null) {
             onResumeStaticCallback.run();

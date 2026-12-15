@@ -91,12 +91,7 @@ public final class DGramFolders extends RosePage implements NotificationCenter.N
         else row(list,"Порядок и удаление","Перетащите папки в редакторе Telegram",null,()->presentFragment(new FiltersSetupActivity()));
         button("＋  Создать папку",this::create);
         row(card("Приватность"),"Скрытые чаты","Доступ по коду на этом устройстве",null,()->{
-            if(SharedConfig.passcodeHash.isEmpty())presentFragment(PasscodeActivity.determineOpenFragment());
-            else {
-                PasscodeActivity gate=new PasscodeActivity(PasscodeActivity.TYPE_ENTER_CODE_TO_MANAGE_SETTINGS);
-                gate.setOnEnteredCode(()->presentFragment(new DGramVaultActivity()));
-                presentFragment(gate);
-            }
+            DGramVaultActivity.enter(this);
         });
     }
     private void folder(LinearLayout list,MessagesController.DialogFilter f){

@@ -12,7 +12,11 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.AlertDialog;
-import org.telegram.ui.Components.UItem;
+import org.telegram.messenger.SharedConfig;
+import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.messenger.FingerprintController;
+import androidx.biometric.BiometricPrompt;
+import android.widget.*;
 import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.Components.UniversalFragment;
 import java.util.ArrayList;
@@ -20,8 +24,12 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 
-public class DGramVaultActivity extends UniversalFragment {
-    private final ArrayList<Long> shown = new ArrayList<>();
+public class DGramVaultActivity extends RosePage {
+    private DGramVaultIndex index;
+    private String folder="";
+    private final long user;
+    private org.telegram.messenger.FlagSecureReason secure;
+    private DGramVaultActivity(int account,long user){setCurrentAccount(account);this.user=user;}
     private static String key(int account) { return "dgram.hidden." + UserConfig.getInstance(account).getClientUserId(); }
     private static Set<String> ids(int account) {
         return MessagesController.getMainSettings(account).getStringSet(key(account), Collections.emptySet());
@@ -49,20 +57,124 @@ public class DGramVaultActivity extends UniversalFragment {
         TLObject obj = getMessagesController().getUserOrChat(peer);
         return obj == null ? Long.toString(id) : DialogObject.getDialogTitle(obj);
     }
-    @Override protected CharSequence getTitle() { return "Скрытые чаты"; }
-    @Override protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
-        shown.clear();
-        items.add(UItem.asButton(-10, "Скрыть чат"));
-        for (String value : ids(currentAccount)) {
-            long id = Long.parseLong(value);
-            items.add(UItem.asButton(shown.size() + 1, title(id)));
-            shown.add(id);
+    static void enter(BaseFragment from){
+        if(SharedConfig.passcodeHash.isEmpty()){from.presentFragment(PasscodeActivity.determineOpenFragment());return;}
+        int account=from.getCurrentAccount();
+        long uid=UserConfig.getInstance(account).getClientUserId();
+        Runnable open=()->{
+            if(from.getParentActivity()!=null && account==UserConfig.selectedAccount && uid!=0 &&
+                uid==UserConfig.getInstance(account).getClientUserId() && !SharedConfig.appLocked &&
+                !SharedConfig.isWaitingForPasscodeEnter && !SharedConfig.passcodeHash.isEmpty())
+                from.presentFragment(new DGramVaultActivity(account,uid));
+        };
+        Runnable pin=()->{
+            PasscodeActivity gate=new PasscodeActivity(PasscodeActivity.TYPE_ENTER_CODE_TO_MANAGE_SETTINGS);
+            gate.setOnEnteredCode(open);
+            from.presentFragment(gate);
+        };
+        if(!SharedConfig.useFingerprintLock || !(from.getParentActivity() instanceof LaunchActivity)
+            || !FingerprintController.isKeyReady() || FingerprintController.checkDeviceFingerprintsChanged()){pin.run();return;}
+        LaunchActivity a=(LaunchActivity)from.getParentActivity();
+        try{
+            BiometricPrompt prompt=new BiometricPrompt(a,androidx.core.content.ContextCompat.getMainExecutor(a),new BiometricPrompt.AuthenticationCallback(){
+                @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r){
+                    if(!from.isPaused() && SharedConfig.useFingerprintLock && !FingerprintController.checkDeviceFingerprintsChanged())open.run();
+                }
+                @Override public void onAuthenticationError(int code,CharSequence msg){
+                    if(!from.isPaused() && from.getParentActivity()==a && !SharedConfig.appLocked && code!=BiometricPrompt.ERROR_USER_CANCELED && code!=BiometricPrompt.ERROR_CANCELED)pin.run();
+                }
+            });
+            prompt.authenticate(new BiometricPrompt.PromptInfo.Builder().setTitle("Скрытые чаты")
+               .setNegativeButtonText("Ввести код приложения")
+               .setAllowedAuthenticators(androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG).build());
+        }catch(RuntimeException unavailable){pin.run();}
+    }
+    public static boolean anyHidden(){
+        for(int a=0;a<UserConfig.MAX_ACCOUNT_COUNT;a++)if(UserConfig.getInstance(a).isClientActivated() && hasHidden(a))return true;
+        return false;
+    }
+    static int seconds(){return MessagesController.getGlobalMainSettings().getInt("dgram.vault.timeout",60);}
+    private boolean valid(){return user!=0 && user==UserConfig.getInstance(currentAccount).getClientUserId() &&
+        currentAccount==UserConfig.selectedAccount && !SharedConfig.passcodeHash.isEmpty();}
+    @Override String title(){return "Скрытые чаты";}
+    @Override public void onResume(){
+        super.onResume();
+        if(!valid()){finishFragment(false);return;}
+        if(secure==null && getParentActivity()!=null)secure=new org.telegram.messenger.FlagSecureReason(getParentActivity().getWindow(),()->true);
+        if(secure!=null)secure.attach();
+        if(getParentActivity() instanceof LaunchActivity)((LaunchActivity)getParentActivity()).resetVaultTimer();
+        if(body!=null)populate();
+    }
+    @Override public void onFragmentDestroy(){
+        if(secure!=null)secure.detach();
+        index=null;super.onFragmentDestroy();
+    }
+    private void error(){
+        Toast.makeText(body.getContext(),"Не удалось открыть данные папок. Чаты остаются скрытыми.",Toast.LENGTH_LONG).show();
+    }
+    private String location(String id){
+        String f=index==null?"":index.folders.optString(id,"");
+        return index!=null && index.names.has(f)?f:"";
+    }
+    @Override void populate(){
+        body.removeAllViews();
+        if(!valid())return;
+        if(index==null)try{index=new DGramVaultIndex(MessagesController.getMainSettings(currentAccount),user);}catch(Exception e){error();}
+        LinearLayout top=card("DGram Vault");
+        row(top,"Заблокировать сейчас","При выходе из приложения блокировка немедленная",null,()->finishFragment(false));
+        row(top,"Блокировка при бездействии",seconds()+" с",null,()->{
+            int[] times={15,30,60,180,300};
+            showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Заблокировать DGram через").setItems(new String[]{"15 секунд","30 секунд","1 минуту","3 минуты","5 минут"},(d,i)->{
+                MessagesController.getGlobalMainSettings().edit().putInt("dgram.vault.timeout",times[i]).apply();
+                if(getParentActivity() instanceof LaunchActivity)((LaunchActivity)getParentActivity()).resetVaultTimer();
+                populate();
+            }).create());
+        });
+        row(top,"Только на этом устройстве","Скрытие не удаляет чат на других устройствах и не заменяет секретный чат.",null,null);
+        if(index!=null){
+            LinearLayout group=card("Защищённые папки");
+            row(group,(folder.isEmpty()?"✓  ":"")+"Без папки",null,null,()->{folder="";populate();});
+            java.util.Iterator<String> it=index.names.keys();
+            while(it.hasNext()){
+                String f=it.next();
+                row(group,(folder.equals(f)?"✓  ":"")+index.names.optString(f),null,null,()->{folder=f;populate();});
+            }
+            row(group,"＋  Создать папку",null,null,this::createFolder);
         }
+        LinearLayout chats=card(folder.isEmpty()?"Чаты":index.names.optString(folder));
+        if(index!=null)row(chats,"＋  Добавить чат",null,null,this::add);
+        for(String value:ids(currentAccount)){
+            if(!location(value).equals(folder))continue;
+            long id=Long.parseLong(value);
+            row(chats,title(id),null,null,()->options(id));
+        }
+    }
+    private void createFolder(){
+        EditText input=new EditText(body.getContext());input.setSingleLine();input.setTextColor(ink);
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(48)});
+        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Название папки").setView(input)
+            .setPositiveButton("Создать",(d,i)->{
+                String name=input.getText().toString().trim();
+                if(!valid() || name.isEmpty() || index==null)return;
+                try{
+                    String f=java.util.UUID.randomUUID().toString();
+                    index.names.put(f,name);
+                    SharedPreferences.Editor editor=MessagesController.getMainSettings(currentAccount).edit();
+                    index.save(editor);editor.apply();folder=f;populate();
+                }catch(Exception e){index=null;folder="";populate();}
+            }).setNegativeButton("Отмена",null).create());
     }
     private void setHidden(long id, boolean hide) {
         Set<String> copy = new HashSet<>(ids(currentAccount));
         if (hide) copy.add(Long.toString(id)); else copy.remove(Long.toString(id));
-        MessagesController.getMainSettings(currentAccount).edit().putStringSet(key(currentAccount), copy).apply();
+        if(!valid())return;
+        SharedPreferences.Editor editor=MessagesController.getMainSettings(currentAccount).edit().putStringSet(key(currentAccount),copy);
+        if(index!=null)try{
+            if(hide)index.folders.put(Long.toString(id),folder);else index.folders.remove(Long.toString(id));
+            index.save(editor);
+        }catch(Exception failure){index=null;folder="";error();populate();return;}
+        else if(hide)return;
+        editor.apply();
         if (hide) NotificationsController.getInstance(currentAccount).removeNotificationsForDialog(id);
         android.content.Context context = getParentActivity();
         android.appwidget.AppWidgetManager manager = android.appwidget.AppWidgetManager.getInstance(context);
@@ -71,10 +183,9 @@ public class DGramVaultActivity extends UniversalFragment {
             manager.notifyAppWidgetViewDataChanged(widgets, org.telegram.messenger.R.id.list_view);
         }
         getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
-        listView.adapter.update(false);
+        populate();
     }
-    @Override protected void onClick(UItem item, View view, int position, float x, float y) {
-        if (item.id == -10) {
+    private void add(){
             ArrayList<Long> choices = new ArrayList<>();
             ArrayList<String> names = new ArrayList<>();
             for (TLRPC.Dialog d : getMessagesController().getAllDialogs()) {
@@ -83,9 +194,18 @@ public class DGramVaultActivity extends UniversalFragment {
                 names.add(title(d.id));
             }
             showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Выбери чат").setItems(names.toArray(new String[0]), (dialog, i) -> setHidden(choices.get(i), true)).create());
-        } else if (item.id > 0 && item.id <= shown.size()) {
-            long did = shown.get(item.id - 1);
-            showDialog(new AlertDialog.Builder(getParentActivity()).setTitle(title(did)).setItems(new String[]{"Открыть", "Вернуть в список чатов"}, (dialog, i) -> {
+    }
+    private void options(long did){
+        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle(title(did)).setItems(
+            index==null?new String[]{"Открыть","Вернуть в список чатов"}:new String[]{"Открыть","Вернуть в список чатов","Переместить"},(dialog,i)->{
+                if(!valid())return;
+                if(i==2){
+                    ArrayList<String> keys=new ArrayList<>(),labels=new ArrayList<>();
+                    keys.add("");labels.add("Без папки");
+                    java.util.Iterator<String> it=index.names.keys();
+                    while(it.hasNext()){String f=it.next();keys.add(f);labels.add(index.names.optString(f));}
+                    showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Переместить в").setItems(labels.toArray(new String[0]),(d,j)->{folder=keys.get(j);setHidden(did,true);}).create());return;
+                }
                 if (i == 1) { setHidden(did, false); return; }
                 Bundle args = new Bundle();
                 if (DialogObject.isEncryptedDialog(did)) args.putInt("enc_id", DialogObject.getEncryptedChatId(did));
@@ -95,7 +215,5 @@ public class DGramVaultActivity extends UniversalFragment {
                 chat.dgramAuthorizedDialog = did;
                 presentFragment(chat);
             }).create());
-        }
     }
-    @Override protected boolean onLongClick(UItem item, View view, int position, float x, float y) { return false; }
 }
