@@ -1,0 +1,26 @@
+name: DGram user build surface check
+on:
+  push:
+    branches: [dgram/black-rose]
+    paths: [.github/workflows/dgram-surface.yml]
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            TMessagesProj/src
+            TMessagesProj/config
+            TMessagesProj_App/src
+      - name: Locate developer UI and logging entry points without printing code or secrets
+        run: |
+          git grep -nEo 'Dump Canvas|[Dd]umpCanvas|"Test"|new [A-Za-z]*TestActivity\(|new Debug[A-Za-z]*Activity\(|DebugRecordingCanvasReplayFragment|SUPPORTS_PASSKEYS|PasskeysActivity[.(]|PasskeysController[.]|SettingsDebug|TEST_BACKEND_IN_STORE|LOGS_ENABLED[ ]*=|setWebContentsDebuggingEnabled|[.]setDebugLoggingEnabled|enableDebugLogging|DebugMenuEnableLogs|showDebugMenu\(' -- '*.java' '*.kt' || true
+          for pattern in 'BuildVars.DEBUG_PRIVATE_VERSION' 'BuildVars.DEBUG_VERSION' 'BuildConfig.DEBUG' 'FileLog[.]' 'Log[.][dviw](' 'System.out.print' ; do
+            echo "SCAN $pattern"
+            git grep -c "$pattern" -- '*.java' '*.kt' | awk -F: '{n+=$NF} END {print "Matches",n+0}'
+          done
