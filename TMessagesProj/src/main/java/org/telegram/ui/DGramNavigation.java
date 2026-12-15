@@ -1,0 +1,68 @@
+package org.telegram.ui;
+
+import android.content.SharedPreferences;
+import android.widget.LinearLayout;
+import org.telegram.messenger.MessagesController;
+import org.telegram.ui.ActionBar.AlertDialog;
+
+public final class DGramNavigation extends RosePage {
+    static SharedPreferences store(){return MessagesController.getGlobalMainSettings();}
+    static String order(){return DGramTabOrder.order(store().getString("dgram.tabs.order",DGramTabOrder.DEFAULT));}
+    static int visible(){return DGramTabOrder.visibility(store().getInt("dgram.tabs.show",89));}
+    public static int avatar(){return store().getInt("dgram.avatar",28);}
+    public static int buttonRadius(){return store().getInt("dgram.compose",17);}
+    static String name(int id){
+        switch(id){
+            case 0:return "Чаты";
+            case 4:return "Звонки";
+            case 6:return "Папки";
+            default:return "Настройки";
+        }
+    }
+    @Override String title(){return "Главный экран";}
+    @Override void populate(){
+        body.removeAllViews();
+        LinearLayout tabs=card("Нижняя панель");
+        final String current=order();
+        int mask=visible();
+        for(int i=0;i<current.length();i++){
+            final int at=i,id=current.charAt(i)-'0';
+            boolean shown=(mask&(1<<id))!=0;
+            row(tabs,name(id),shown?"На панели · нажмите для изменения":"Скрыто",null,()->{
+                java.util.ArrayList<String> choices=new java.util.ArrayList<>();
+                if(!shown || Integer.bitCount(mask)>1) choices.add(shown?"Скрыть":"Показать");
+                if(at>0) choices.add("Переместить влево");
+                if(at<3) choices.add("Переместить вправо");
+                showDialog(new AlertDialog.Builder(getParentActivity()).setTitle(name(id))
+                    .setItems(choices.toArray(new String[0]),(d,index)->{
+                        String choice=choices.get(index);
+                        if(choice.startsWith("Переместить")) store().edit().putString("dgram.tabs.order",
+                            DGramTabOrder.move(current,at,choice.endsWith("влево")?-1:1)).apply();
+                        else store().edit().putInt("dgram.tabs.show",mask^(1<<id)).apply();
+                        populate();
+                    }).create());
+            });
+        }
+        LinearLayout layout=card("Список чатов");
+        row(layout,"Форма аватарок",avatar()==28?"Круг":avatar()==16?"Скруглённая":"Квадрат",null,()->
+            choose("Аватарки","dgram.avatar",new int[]{28,16,5}));
+        row(layout,"Кнопка нового чата",buttonRadius()==24?"Круг":buttonRadius()==17?"Скруглённая":"Квадрат",null,()->
+            choose("Новый чат","dgram.compose",new int[]{24,17,6}));
+        row(layout,"Расположение кнопок",DGramSettingsActivity.leftButtons()?"Слева":"Справа",null,()->{
+            store().edit().putBoolean("dgram.leftButtons",!DGramSettingsActivity.leftButtons()).apply();
+            populate();
+        });
+        row(layout,"Управление папками","Создать, изменить или переставить",null,()->presentFragment(new DGramFolders(null)));
+        row(card("Быстрый доступ"),"Удерживайте вкладку","Откроются все разделы, включая скрытые вкладки, профиль и аккаунты.",null,null);
+        button("Восстановить панель",()->{
+            store().edit().remove("dgram.tabs.order").remove("dgram.tabs.show").apply();
+            populate();
+        });
+    }
+    private void choose(String title,String key,int[] values){
+        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle(title)
+            .setItems(new String[]{"Круг","Скруглённая","Квадрат"},(d,i)->{
+                store().edit().putInt(key,values[i]).apply();populate();
+            }).create());
+    }
+}

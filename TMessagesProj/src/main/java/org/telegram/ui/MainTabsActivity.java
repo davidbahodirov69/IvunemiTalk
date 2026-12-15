@@ -115,17 +115,20 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private static final int INDEX_SETTINGS = 3;
     private static final int INDEX_CALLS = 4;
     private static final int INDEX_PROFILE = 5;
+    private static final int INDEX_FOLDERS = 6;
+    private String roseOrder;
 
     /** The tabs left to right: News before Chats, Contacts after it (only one of the two is shown). */
-    private static final int[] TABS_ORDER = {INDEX_NEWS, INDEX_CHATS, INDEX_CONTACTS, INDEX_SETTINGS, INDEX_CALLS, INDEX_PROFILE};
+    private static final int[] TABS_ORDER = {INDEX_NEWS, INDEX_CONTACTS, INDEX_PROFILE, INDEX_CHATS, INDEX_CALLS, INDEX_FOLDERS, INDEX_SETTINGS};
 
     private int indexToPosition(int index) {
         switch (index) {
             case INDEX_CHATS: return positionChats();
             case INDEX_NEWS:
             case INDEX_CONTACTS: return positionNewsOrContacts();
-            case INDEX_SETTINGS:
-            case INDEX_CALLS: return POSITION_CALLS_OR_SETTINGS;
+            case INDEX_FOLDERS: return -1;
+            case INDEX_SETTINGS: return callsTabShown ? -1 : POSITION_CALLS_OR_SETTINGS;
+            case INDEX_CALLS: return callsTabShown ? POSITION_CALLS_OR_SETTINGS : -1;
             default: return POSITION_PROFILE;
         }
     }
@@ -332,7 +335,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         checkOptionalTabs();
         checkReplacedFragments(false);
 
-        showAccountChangeHint();
+        checkUi_optionalTabsVisible(false);
+        if (tabsView != null) selectTab(viewPager.getCurrentPosition(),false);
     }
 
     private void checkContactsTabBadge() {
@@ -370,9 +374,11 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabsView = new MainTabsLayout(context, resourceProvider);
         tabsView.setClipChildren(false);
         tabsView.setPadding(dp(DialogsActivity.MAIN_TABS_MARGIN + 4), dp(DialogsActivity.MAIN_TABS_MARGIN + 4), dp(DialogsActivity.MAIN_TABS_MARGIN + 4), dp(DialogsActivity.MAIN_TABS_MARGIN + 4));
-        tabsView.setMaxWidth(dp(328 + DialogsActivity.MAIN_TABS_MARGIN * 2));
+        tabsView.setMaxWidth(dp(372 + DialogsActivity.MAIN_TABS_MARGIN * 2));
 
-        tabs = new GlassTabView[INDEX_PROFILE + 1];
+        roseOrder = null;
+        tabs = new GlassTabView[INDEX_FOLDERS + 1];
+        tabs[INDEX_FOLDERS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.FILES, R.string.SettingsFolders);
         tabs[INDEX_CHATS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.CHATS, R.string.MainTabsChats);
         tabs[INDEX_NEWS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.NEWS, R.string.NewsTitle);
         tabs[INDEX_CONTACTS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.CONTACTS, R.string.MainTabsContacts);
@@ -389,6 +395,13 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabsView.addTabToIgnoreClick(tabs[INDEX_CONTACTS]);
         tabsView.addTabToIgnoreClick(tabs[INDEX_CALLS]);
         tabsView.addTabToIgnoreClick(tabs[INDEX_PROFILE]);
+        tabsView.addTabToIgnoreClick(tabs[INDEX_FOLDERS]);
+        tabsView.addTabToIgnoreClick(tabs[INDEX_SETTINGS]);
+        for (int id : new int[]{INDEX_CHATS,INDEX_CALLS,INDEX_FOLDERS,INDEX_SETTINGS}) {
+            tabs[id].setText(DGramNavigation.name(id));
+            tabs[id].setContentDescription(DGramNavigation.name(id));
+            tabs[id].setOnLongClickListener(this::roseMenu);
+        }
 
         for (final int index : TABS_ORDER) {
             final GlassTabView view = tabs[index];
@@ -398,18 +411,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                     return;
                 }
 
-                final int position = indexToPosition(index); // News moves Chats: the position is the one now
-
-                if (viewPager.getCurrentPosition() == position) {
-                    final BaseFragment fragment = getCurrentVisibleFragment();
-                    if (fragment instanceof MainTabsActivity.TabFragmentDelegate) {
-                        ((MainTabsActivity.TabFragmentDelegate) fragment).onParentScrollToTop();
-                    }
-                    return;
-                }
-
-                selectTab(position, true);
-                viewPager.scrollToPosition(position);
+                openRoseTab(index);
             });
 
             tabsView.addView(tabs[index]);
@@ -431,7 +433,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         iBlur3FactoryGlass.setLiquidGlassEffectAllowed(true);
 
         tabsViewBackground = iBlur3FactoryGlass.create(tabsView, BlurredBackgroundProviderImpl.mainTabs(resourceProvider));
-        tabsViewBackground.setRadius(dp(DialogsActivity.MAIN_TABS_HEIGHT / 2f));
+        tabsViewBackground.setRadius(dp(21));
         tabsViewBackground.setPadding(dp(DialogsActivity.MAIN_TABS_MARGIN - 0.334f));
         tabsView.setBackground(tabsViewBackground);
 
@@ -1119,7 +1121,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         if (fragmentView != null && tabsView != null) {
             checkUi_optionalTabsVisible(fragmentView.isAttachedToWindow());
             checkContactsTabBadge();
-            if (newsChanged) selectTab(viewPager.getCurrentPosition(), false);
+            if (newsChanged || callsChanged) selectTab(viewPager.getCurrentPosition(), false);
         }
         checkReplacedFragments(false);
     }
@@ -1161,13 +1163,63 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
     }
 
-    private void checkUi_optionalTabsVisible(boolean animated) {
-        if (tabsView != null) {
-            tabsView.setViewVisible(tabs[INDEX_NEWS], newsTabShown, animated);
-            tabsView.setViewVisible(tabs[INDEX_CONTACTS], !newsTabShown, animated);
-            tabsView.setViewVisible(tabs[INDEX_SETTINGS], !callsTabShown, animated);
-            tabsView.setViewVisible(tabs[INDEX_CALLS], callsTabShown, animated);
+    private void openRoseTab(int index) {
+        if (index == INDEX_FOLDERS) {
+            presentFragment(new DGramFolders(this::openFolder));
+            return;
         }
+        int pos = indexToPosition(index);
+        if (pos < 0) {
+            if (index == INDEX_CALLS) presentFragment(new CallLogActivity());
+            else presentFragment(new SettingsActivity());
+            return;
+        }
+        if (viewPager.getCurrentPosition() == pos) {
+            BaseFragment current = getCurrentVisibleFragment();
+            if (current instanceof TabFragmentDelegate) ((TabFragmentDelegate)current).onParentScrollToTop();
+            return;
+        }
+        selectTab(pos,true);
+        viewPager.scrollToPosition(pos);
+    }
+
+    private boolean roseMenu(View anchor) {
+        if (getParentActivity()==null) return false;
+        final ItemOptions menu = ItemOptions.makeOptions(this,anchor);
+        menu.add(R.drawable.msg_folders, "Быстрый выбор папки", () -> {
+            if (!openFoldersSelector(anchor)) openRoseTab(INDEX_FOLDERS);
+        });
+        for(int id : new int[]{INDEX_CHATS,INDEX_CALLS,INDEX_FOLDERS,INDEX_SETTINGS}) {
+            if ((DGramNavigation.visible() & (1<<id))==0)
+                menu.add(0,DGramNavigation.name(id),()->openRoseTab(id));
+        }
+        menu.add(R.drawable.msg_contact_add,getString(R.string.MainTabsContacts),()->{
+            if (!newsTabShown) openRoseTab(INDEX_CONTACTS);
+            else {
+                Bundle args = new Bundle();
+                args.putBoolean("needPhonebook", true);
+                presentFragment(new ContactsActivity(args));
+            }
+        });
+        if(newsTabShown) menu.add(0,getString(R.string.NewsTitle),()->openRoseTab(INDEX_NEWS));
+        menu.add(0,getString(R.string.MainTabsProfile),()->openRoseTab(INDEX_PROFILE));
+        menu.add(R.drawable.msg_addbot,"Аккаунты",()->openAccountSelector(anchor));
+        menu.add(R.drawable.msg_customize,"Настроить панель",()->presentFragment(new DGramNavigation()));
+        menu.setBlur(true);
+        menu.show();
+        return true;
+    }
+
+    private void checkUi_optionalTabsVisible(boolean animated) {
+        if (tabsView == null || tabs == null) return;
+        int mask = DGramNavigation.visible();
+        String order = DGramNavigation.order();
+        if (!order.equals(roseOrder)) {
+            for (int i=0;i<order.length();i++) tabsView.bringChildToFront(tabs[order.charAt(i)-'0']);
+            roseOrder = order;
+        }
+        for (int id : TABS_ORDER) tabsView.setViewVisible(tabs[id],(mask & (1<<id))!=0,animated);
+        tabsView.requestLayout();
     }
 
     private NotificationCenter.ObserversGroup observersGroup;

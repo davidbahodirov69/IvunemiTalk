@@ -89,7 +89,7 @@ public class DGramSettingsActivity extends RosePage {
         row(design, "Темы, фон и скругления", null, null, () -> select(1));
         row(design, "Кнопки чатов слева", null, leftButtons(), () -> select(11));
         row(design, "Анимации переходов", null, SharedConfig.animationsEnabled(), () -> select(2));
-        row(design, "Вкладки и папки", "Порядок и фильтры", null, () -> select(3));
+        row(design, "Главный экран", "Вкладки, папки, аватарки и кнопки", null, () -> select(3));
         row(design, "Вернуть Black Rose", "Сбросить шесть цветов палитры", null, () ->
             showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Восстановить цвета Black Rose?")
             .setPositiveButton("Восстановить",(d,w)->{DGramPalette.reset(); applyRose();})
@@ -145,7 +145,7 @@ public class DGramSettingsActivity extends RosePage {
                 prefs().edit().putBoolean("view_animations", enabled).apply();
                 SharedConfig.setAnimationsEnabled(enabled);
                 break;
-            case 3: presentFragment(new FiltersSetupActivity()); break;
+            case 3: presentFragment(new DGramNavigation()); break;
             case 4: presentFragment(new RoundVideoSettingsActivity()); break;
             case 5: presentFragment(new AudioRecorderSettingsActivity()); break;
             case 6: prefs().edit().putBoolean("dgram.originalPhotos", !originalPhotos()).apply(); break;

@@ -221,6 +221,14 @@ public class FilterCreateActivity extends BaseFragment {
         newPinned = filter.pinnedDialogs.clone();
     }
 
+    static FilterCreateActivity rosePreset(String name, int flags) {
+        FilterCreateActivity page = new FilterCreateActivity();
+        page.newFilterName = name;
+        page.newFilterFlags = flags;
+        page.nameChangedManually = true;
+        return page;
+    }
+
     private int requestingInvitesReqId;
 
     @Override
