@@ -3621,13 +3621,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         return 0;
                     }
                     if (tabId == filterTabsView.getDefaultTabId()) {
-                        return getMessagesStorage().getMainUnreadCount();
+                        return DGramFolders.badge(currentAccount,null,getMessagesStorage().getMainUnreadCount());
                     }
                     ArrayList<MessagesController.DialogFilter> dialogFilters = getMessagesController().getDialogFilters();
                     if (tabId < 0 || tabId >= dialogFilters.size()) {
                         return 0;
                     }
-                    return getMessagesController().getDialogFilters().get(tabId).unreadCount;
+                    MessagesController.DialogFilter folder=dialogFilters.get(tabId);
+                    return DGramFolders.badge(currentAccount,folder,folder.unreadCount);
                 }
 
                 @Override
@@ -6862,6 +6863,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         if(chip!=null) {
                             chip.rose = true;
                             chip.roseColor = DGramFolders.tint(currentAccount,filters.get(k).id);
+                            String symbol = DGramFolders.icon(currentAccount,filters.get(k).id);
+                            if (!chip.isDefault && !"▱".equals(symbol))
+                                filterTabsView.prefixRoseIcon(chip,symbol);
                         }
                     }
                 }

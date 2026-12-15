@@ -66,7 +66,9 @@ final class DGramChat {
         final Path ribbon=new Path();
         final int accent;
         Shader glow,edge;
-        Petals(int accent){this.accent=accent;}
+        final boolean solid;
+        Petals(int accent){this(accent,true);}
+        Petals(int accent,boolean solid){this.accent=accent;this.solid=solid;}
         @Override protected void onBoundsChange(Rect r){
             int w=r.width(),h=r.height();
             if(w<=0 || h<=0)return;
@@ -84,8 +86,10 @@ final class DGramChat {
             if(glow==null)return;
             int save=c.save();
             c.translate(r.left,r.top);
-            p.setShader(null);p.setColor(0xff08080b);p.setAlpha(opacity);
-            c.drawRect(0,0,r.width(),r.height(),p);
+            if(solid){
+                p.setShader(null);p.setColor(0xff08080b);p.setAlpha(opacity);
+                c.drawRect(0,0,r.width(),r.height(),p);
+            }
             p.setColor(Color.WHITE);p.setAlpha(opacity);
             for(int i=0;i<2;i++){
                 p.setShader(glow);c.drawRect(0,0,r.width(),r.height(),p);
@@ -138,7 +142,8 @@ final class DGramChat {
             client.downloadModelIfNeeded().onSuccessTask(v->client.translate(original)).addOnCompleteListener(result->{
                 client.close();
                 if(ticket==id)busy=false;
-                if(!active(id) || page.getDialogId()!=dialog || !TextUtils.equals(original,field.getFieldText()))return;
+                if(!active(id) || page.getDialogId()!=dialog || !DGramSettingsActivity.localTranslation() ||
+                    !target.equals(DGramLanguages.target(account,dialog,null)) || !TextUtils.equals(original,field.getFieldText()))return;
                 if(!result.isSuccessful() || TextUtils.isEmpty(result.getResult())){
                     hint("Не удалось перевести на устройстве");return;
                 }

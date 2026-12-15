@@ -4879,6 +4879,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         ThemeBind.drawableColorFilter(this, cameraOutline, Theme.key_glass_defaultIcon, resourcesProvider, PorterDuff.Mode.MULTIPLY);
 
         audioVideoSendButton = new ChatActivityEnterViewAnimatedIconView(context, 24) {
+            private final Paint roseDisc = new Paint(Paint.ANTI_ALIAS_FLAG);
             private final Rect tmpRectF = new Rect();
             @Override
             public void draw(@NonNull Canvas canvas) {
@@ -4897,6 +4898,10 @@ public class ChatActivityEnterView extends FrameLayout implements
                     d.setBounds(tmpRectF);
                     d.draw(canvas);
                 } else {
+                    if (roseTranslate!=null && !isStories && !recordingAudioVideo) {
+                        roseDisc.setColor(getThemedColor(Theme.key_chats_actionBackground));
+                        canvas.drawCircle(getWidth()/2f,getHeight()/2f,Math.min(getWidth(),getHeight())/2f,roseDisc);
+                    }
                     super.draw(canvas);
                 }
             }
@@ -11014,7 +11019,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         audioVideoButtonContainer.setAlpha(audioVideoButtonContainerForbidden ? 0.5f : 1.0f);
         audioVideoButtonContainer.invalidate();
         audioVideoSendButton.setColorFilter(new PorterDuffColorFilter(audioVideoButtonContainerForbidden ?
-            getThemedColor(Theme.key_glass_defaultIcon) : Color.WHITE, PorterDuff.Mode.SRC_IN));
+            getThemedColor(Theme.key_glass_defaultIcon) : roseTranslate!=null && !isStories && !recordingAudioVideo && !dictHold() ? getThemedColor(Theme.key_chats_actionIcon) : Color.WHITE, PorterDuff.Mode.SRC_IN));
         audioVideoSendButton.invalidate();
         updateFieldHint(false);
         boolean currentModeVideo = isInVideoMode;
@@ -15108,7 +15113,8 @@ public class ChatActivityEnterView extends FrameLayout implements
             botKeyboardView.updateColors();
         }
         // emojiButton / deleteRichDraftButton / sendOutlineView icon colors are ThemeBind bindings
-        final int audioVideoColor = audioVideoButtonContainerForbidden ? getThemedColor(Theme.key_glass_defaultIcon) : Color.WHITE;
+        final int audioVideoColor = audioVideoButtonContainerForbidden ? getThemedColor(Theme.key_glass_defaultIcon) :
+            roseTranslate!=null && !isStories && !recordingAudioVideo && !dictHold() ? getThemedColor(Theme.key_chats_actionIcon) : Color.WHITE;
         if (audioVideoSendButton != null && (!audioVideoColorApplied || audioVideoColor != lastAudioVideoColor)) {
             audioVideoColorApplied = true;
             lastAudioVideoColor = audioVideoColor;
@@ -18018,6 +18024,9 @@ public class ChatActivityEnterView extends FrameLayout implements
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
+        if (w != oldw && roseTranslate!=null && messageEditText!=null) {
+            updateFieldRight(lastAttachVisible);
+        }
         if (w != oldw && stickersExpanded) {
             setSearchingTypeInternal(0, false);
             emojiView.closeSearch(false);

@@ -44,13 +44,28 @@ public final class DGramFolders extends RosePage implements NotificationCenter.N
         return true;
     }
     @Override public void onFragmentDestroy(){
+        AndroidUtilities.cancelRunOnUIThread(redraw);
+        getNotificationCenter().removeObserver(this,NotificationCenter.dialogsNeedReload);
         getNotificationCenter().removeObserver(this,NotificationCenter.dialogFiltersUpdated);
         super.onFragmentDestroy();
     }
     @Override public void didReceivedNotification(int id,int account,Object... args){
-        if(body!=null && currentAccount==account)populate();
+        if(body!=null && currentAccount==account && !isPaused()){
+            AndroidUtilities.cancelRunOnUIThread(redraw);
+            AndroidUtilities.runOnUIThread(redraw,250);
+        }
     }
-    @Override public void onResume(){super.onResume(); if(body!=null)populate();}
+    private final Runnable redraw=()->{if(body!=null && !isPaused())populate();};
+    @Override public void onResume(){
+        super.onResume();
+        if(body!=null)populate();
+        getNotificationCenter().addObserver(this,NotificationCenter.dialogsNeedReload);
+    }
+    @Override public void onPause(){
+        getNotificationCenter().removeObserver(this,NotificationCenter.dialogsNeedReload);
+        AndroidUtilities.cancelRunOnUIThread(redraw);
+        super.onPause();
+    }
     @Override void populate(){
         body.removeAllViews();
         LinearLayout hero=card(null);
@@ -95,12 +110,8 @@ public final class DGramFolders extends RosePage implements NotificationCenter.N
         GradientDrawable tile=new GradientDrawable();
         tile.setColor(alpha(color,32));tile.setCornerRadius(dp(13));symbol.setBackground(tile);
         line.addView(symbol,dp(40),dp(40));
-        int total=0,unread=0;
-        for(TLRPC.Dialog d:f.dialogs){
-            if(d.id==0 || DialogObject.isFolderDialogId(d.id) || DGramVaultActivity.hidden(currentAccount,d.id))continue;
-            total++;
-            if(d.unread_count>0 || d.unread_mark) unread++;
-        }
+        long stats=stats(currentAccount,f);
+        int total=(int)(stats>>>32), unread=(int)stats;
         LinearLayout text=column(body.getContext());
         text.setPadding(dp(12),0,dp(5),0);
         text.addView(label(f.name,16,ink,true));
@@ -123,6 +134,38 @@ public final class DGramFolders extends RosePage implements NotificationCenter.N
         });
         line.setOnLongClickListener(v->{edit(f);return true;});
         list.addView(line,-1,-2);
+    }
+    static int badge(int account,MessagesController.DialogFilter filter,int normal){
+        if(!DGramVaultActivity.hasHidden(account))return normal;
+        return (int)stats(account,filter);
+    }
+    // High word: loaded chats, low word: unread chats. Never persist membership.
+    private static long stats(int currentAccount,MessagesController.DialogFilter f){
+        int total=0,unread=0;
+        // Telegram only populates f.dialogs for the active filters. Never switch
+        // filters or sort the global list just to compute a badge.
+        MessagesController controller=MessagesController.getInstance(currentAccount);
+        AccountInstance instance=AccountInstance.getInstance(currentAccount);
+        if(f!=null && f.locked)return 0L;
+        java.util.ArrayList<TLRPC.Dialog> source=f==null||f.isDefault()?controller.getDialogs(0):controller.getAllDialogs();
+        if(source==null)return 0L;
+        for(TLRPC.Dialog d:DGramVaultActivity.visible(currentAccount,source)){
+            long id=d.id;
+            if(id==0 || DialogObject.isFolderDialogId(id))continue;
+            if(d instanceof TLRPC.TL_dialogCommunity){
+                TLRPC.Chat chat=controller.getChat(-id);
+                if(chat!=null && !chat.collapsed_in_dialogs)continue;
+            } else if(!(d instanceof TLRPC.TL_dialog))continue;
+            if(DialogObject.isEncryptedDialog(id)){
+                TLRPC.EncryptedChat secret=controller.getEncryptedChat(DialogObject.getEncryptedChatId(id));
+                if(secret==null)continue;
+                id=secret.user_id;
+            }
+            if(f!=null && !f.isDefault() && !f.includesDialog(instance,id,d))continue;
+            total++;
+            if(controller.isDialogUnreadForList(d)) unread++;
+        }
+        return ((long)total<<32) | (unread & 0xffffffffL);
     }
     private void limit(){
         showDialog(new LimitReachedBottomSheet(this,getContext(),LimitReachedBottomSheet.TYPE_FOLDERS,currentAccount,null));

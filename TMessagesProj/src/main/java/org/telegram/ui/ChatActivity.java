@@ -5399,8 +5399,18 @@ public class ChatActivity extends BaseFragment implements
                 }
             }
 
+            private DGramChat.Petals roseBackdrop;
             @Override
             public void onDraw(Canvas c) {
+                if (roseChat!=null && !roseChat.custom() && themeDelegate!=null &&
+                    themeDelegate.wallpaper==null && themeDelegate.chatTheme==null &&
+                    "dgram.attheme".equals(Theme.getActiveTheme().assetName) &&
+                    Theme.getActiveTheme().overrideWallpaper==null && SharedConfig.animationsEnabled()) {
+                    final int accent=getThemedColor(Theme.key_chats_actionBackground);
+                    if(roseBackdrop==null || roseBackdrop.accent!=accent)roseBackdrop=new DGramChat.Petals(accent,false);
+                    roseBackdrop.setBounds(0,0,getWidth(),getHeight());
+                    roseBackdrop.draw(c);
+                }
                 super.onDraw(c);
                 if (slidingView != null) {
                     float translationX = slidingViewGetOffsetX();
@@ -32738,7 +32748,7 @@ public class ChatActivity extends BaseFragment implements
 
             popupLayout.setBackground(scrimBlur3Factory.create(popupLayout, true)
                 .setColorProvider(BlurredBackgroundProviderImpl.messageMenuBackground(resourceProvider))
-                .setRadius(dp(12))
+                .setRadius(dp(roseChat==null?12:22))
                 .setPadding(dp(8)));
 
             boolean addGap = false;
@@ -33493,6 +33503,12 @@ public class ChatActivity extends BaseFragment implements
                     ActionBarMenuSubItem cell = new ActionBarMenuSubItem(getParentActivity(), a == 0, a == N - 1, themeDelegate);
                     cell.setMinimumWidth(AndroidUtilities.dp(200));
                     cell.setTextAndIcon(items.get(a), icons.get(a));
+                    if(roseChat!=null && option!=null && (option==OPTION_REPLY || option==OPTION_FORWARD ||
+                            option==OPTION_PIN || option==OPTION_TRANSLATE || option==OPTION_COPY)){
+                        cell.setColorKeys(Theme.key_actionBarDefaultSubmenuItem,Theme.key_chat_messagePanelSend);
+                        cell.setSelectorColorKey(Theme.key_chat_messagePanelSend,.14f);
+                        cell.setItemHeight(48);
+                    }
 
 
                     if (option == OPTION_WELCOME_REVERT) {

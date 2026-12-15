@@ -471,7 +471,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             return;
         }
 
-        final int unreadCount = MessagesStorage.getInstance(currentAccount).getMainUnreadCount();
+        final int unreadCount = DGramFolders.badge(currentAccount,null,MessagesStorage.getInstance(currentAccount).getMainUnreadCount());
         if (unreadCount > 0) {
             final String unreadCountFmt = LocaleController.formatNumber(unreadCount, ',');
             tabs[INDEX_CHATS].setCounter(unreadCountFmt, false, animated);
@@ -535,9 +535,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             if (!folder.isDefault()) {
                 title = MessageObject.replaceAnimatedEmoji(title, folder.entities, folderItem.getTextView().getPaint().getFontMetricsInt());
             }
-            final int unreadCount = folder.isDefault()
+            final int unreadCount = DGramFolders.badge(currentAccount,folder,folder.isDefault()
                     ? MessagesStorage.getInstance(currentAccount).getMainUnreadCount()
-                    : folder.unreadCount;
+                    : folder.unreadCount);
             if (unreadCount > 0) {
                 final SpannableStringBuilder titleWithCounter = new SpannableStringBuilder(title);
                 final int counterStart = titleWithCounter.length();
@@ -587,6 +587,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 : messagesController.getAllDialogs();
         for (int i = 0; i < dialogs.size(); i++) {
             final TLRPC.Dialog dialog = dialogs.get(i);
+            if (DGramVaultActivity.hidden(currentAccount,dialog.id)) continue;
             if (!folder.isDefault()) {
                 long dialogId = dialog.id;
                 if (DialogObject.isEncryptedDialog(dialogId)) {

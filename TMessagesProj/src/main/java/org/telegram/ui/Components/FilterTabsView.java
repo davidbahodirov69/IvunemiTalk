@@ -488,6 +488,10 @@ public class FilterTabsView extends FrameLayout {
                     counterPaint.setColor(textPaint.getColor());
                 }
 
+                if (currentTab.rose && !isEditing) {
+                    int fill = counterPaint.getColor();
+                    textCounterPaint.setColor(ColorUtils.calculateLuminance(fill)>.179 ? 0xff120c11 : 0xffffffff);
+                }
                 float x;
                 float titleWidth = currentTab.titleWidth;
                 if (animateTextChange) {
@@ -1458,6 +1462,12 @@ public class FilterTabsView extends FrameLayout {
         tab.isLocked = isLocked;
         allTabsWidth += tab.getWidth(true) + dp(TAB_PADDING_WIDTH);
         tabs.add(tab);
+    }
+
+    public void prefixRoseIcon(Tab tab, String glyph) {
+        int before=tab.getWidth(false);
+        tab.title=android.text.TextUtils.concat(glyph," ",tab.title);
+        allTabsWidth+=tab.getWidth(false)-before;
     }
 
     public int getTabsCount() {
