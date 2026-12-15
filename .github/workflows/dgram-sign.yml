@@ -1,0 +1,37 @@
+name: Sign approved DGram release
+on:
+  workflow_call:
+    inputs:
+      previous_version_code:
+        required: true
+        type: number
+permissions:
+  contents: read
+jobs:
+  sign:
+    if: github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner
+    environment: dgram-signing
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: Tools/DGram
+      - uses: actions/download-artifact@v4
+        with:
+          name: unsigned-dgram
+          path: input
+      - name: Require the owner certificate, sign APK and authenticate the feed
+        env:
+          PIN: ${{ vars.DGRAM_CERT_SHA256 }}
+          PREVIOUS: ${{ inputs.previous_version_code }}
+          PASS: ${{ secrets.DGRAM_KEY_PASSWORD }}
+          KEYSTORE: ${{ secrets.DGRAM_KEYSTORE_BASE64 }}
+        run: bash Tools/DGram/sign.sh input/app.apk input/notes.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dgram-distribution
+          path: distribution/
+          if-no-files-found: error
+          retention-days: 7

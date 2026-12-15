@@ -1,0 +1,48 @@
+name: DGram isolated signing checks
+on:
+  push:
+    branches: [dgram/black-rose]
+    paths: [Tools/DGram/sign.sh, .github/workflows/dgram-sign-test.yml]
+permissions:
+  contents: read
+jobs:
+  signing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: Tools/DGram
+      - name: Test detached metadata and APK signing on a throwaway resource-only fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          script="$PWD/Tools/DGram/sign.sh"
+          cd "$RUNNER_TEMP"
+          mkdir example && cd example
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          echo '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="uz.davidbahodirov.dgram" android:versionCode="74089" android:versionName="13.4.4"><uses-sdk android:minSdkVersion="23" android:targetSdkVersion="36"/><application android:hasCode="false" android:label="Signature test"/></manifest>' > AndroidManifest.xml
+          "$tools/aapt2" link --manifest AndroidManifest.xml -I "$ANDROID_HOME/platforms/android-36/android.jar" -o test.zip
+          mkdir -p lib/arm64-v8a
+          echo test > lib/arm64-v8a/libfixture.so
+          zip -q test.zip lib/arm64-v8a/libfixture.so
+          "$tools/zipalign" -P 16 4 test.zip app.apk
+          echo 'Проверка подписи' > notes.txt
+          export PASS=$(openssl rand -hex 24)
+          keytool -genkeypair -storetype PKCS12 -keystore temp.p12 -alias dgram -keyalg RSA -keysize 2048 -validity 2 -dname CN=Test -storepass:env PASS -keypass:env PASS -noprompt
+          export KEYSTORE=$(base64 -w0 temp.p12)
+          export PIN=$(keytool -exportcert -alias dgram -keystore temp.p12 -storepass:env PASS | sha256sum | cut -d' ' -f1)
+          export PREVIOUS=74079
+          if PIN=$(openssl rand -hex 32) bash "$script" app.apk notes.txt; then exit 1; fi
+          if PREVIOUS=74089 bash "$script" app.apk notes.txt; then exit 1; fi
+          bash "$script" app.apk notes.txt
+          cd distribution
+          sha256sum -c SHA256SUMS
+          jq -r .payload latest.json | base64 -d > data
+          jq -r .signature latest.json | base64 -d > sig
+          jq -e '.versionCode==74089 and .package=="uz.davidbahodirov.dgram"' data
+          openssl pkcs12 -in ../temp.p12 -passin env:PASS -clcerts -nokeys | openssl x509 -pubkey -noout > pub
+          echo 'x' >> data
+          if openssl dgst -sha256 -verify pub -signature sig data; then exit 1; fi
+          echo 'Tampering rejected'

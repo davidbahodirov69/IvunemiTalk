@@ -1,0 +1,38 @@
+name: DGram owner key initialization
+on:
+  push:
+    tags: [dgram-key-init]
+permissions: {}
+concurrency: dgram-owner-init
+jobs:
+  create:
+    if: github.run_attempt == 1 && vars.DGRAM_CERT_SHA256 == '' && github.actor == github.repository_owner
+    environment: dgram-signing
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Generate only an encrypted owner backup
+        shell: bash
+        env:
+          PASS: ${{ secrets.DGRAM_KEY_PASSWORD }}
+          EXISTING: ${{ secrets.DGRAM_KEYSTORE_BASE64 }}
+          PIN: ${{ vars.DGRAM_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -z "$PIN" && test -z "$EXISTING" || exit 1
+          test "${#PASS}" -ge 32
+          mkdir backup
+          keytool -genkeypair -storetype PKCS12 -keystore "$RUNNER_TEMP/owner.p12" \
+            -alias dgram -keyalg RSA -keysize 4096 -validity 18250 -sigalg SHA256withRSA \
+            -dname "CN=DGram" -storepass:env PASS -keypass:env PASS -noprompt
+          keytool -exportcert -alias dgram -keystore "$RUNNER_TEMP/owner.p12" -storepass:env PASS \
+            | sha256sum | cut -d' ' -f1 > backup/certificate.sha256
+          base64 -w0 "$RUNNER_TEMP/owner.p12" > backup/encrypted.p12.base64
+          rm -f "$RUNNER_TEMP/owner.p12"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: owner-encrypted-backup
+          path: backup/
+          if-no-files-found: error
+          retention-days: 3
