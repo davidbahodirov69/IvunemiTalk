@@ -727,6 +727,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     private int originalViewHeight;
     private LinearLayout attachLayout;
+    private ImageView roseTranslate;
     private ViewPropertyAnimator attachButtonAnimator;
     private ImageView attachButton;
     private AiButtonDrawable aiButtonIcon;
@@ -4169,6 +4170,26 @@ public class ChatActivityEnterView extends FrameLayout implements
                 }
             };
             attachLayout.setOrientation(LinearLayout.HORIZONTAL);
+            if (fragment!=null && chatMode==ChatActivity.MODE_DEFAULT && fragment.getDialogId()!=0) {
+                roseTranslate=new ImageView(context);
+                roseTranslate.setImageResource(R.drawable.msg_translate);
+                roseTranslate.setScaleType(ImageView.ScaleType.CENTER);
+                roseTranslate.setContentDescription("DGram Translate · язык чата или перевод черновика");
+                ThemeBind.colorFilter(roseTranslate,Theme.key_chat_messagePanelSend,resourcesProvider,PorterDuff.Mode.SRC_IN);
+                roseTranslate.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(18),
+                    Theme.multAlpha(getThemedColor(Theme.key_chat_messagePanelSend),.10f),getThemedColor(Theme.key_listSelector)));
+                roseTranslate.setOnClickListener(v -> fragment.translateDGramDraft());
+                roseTranslate.setOnLongClickListener(v -> {
+                    fragment.presentFragment(new org.telegram.ui.DGramLanguages(fragment.getCurrentAccount(),fragment.getDialogId()));
+                    return true;
+                });
+                attachLayout.addView(roseTranslate,LayoutHelper.createLinear(DEFAULT_HEIGHT,DEFAULT_HEIGHT));
+                android.graphics.drawable.GradientDrawable border=new android.graphics.drawable.GradientDrawable();
+                border.setColor(android.graphics.Color.TRANSPARENT);
+                border.setCornerRadius(dp(22));
+                border.setStroke(Math.max(1,dp(.7f)),Theme.multAlpha(getThemedColor(Theme.key_chat_messagePanelSend),.27f));
+                messageEditTextContainer.setForeground(border);
+            }
             attachLayout.setEnabled(false);
             attachLayout.setClipChildren(false);
             messageEditTextContainer.addView(attachLayout, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, DEFAULT_HEIGHT, 0));
@@ -13310,6 +13331,13 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
             if (suggestButtonVisible) {
                 layoutParams.rightMargin += dp(48);
+            }
+            if(roseTranslate!=null){
+                boolean room = layoutParams.rightMargin<=dp(50) && !isStories && !isLiveComment
+                    && (giftButton==null || giftButton.getVisibility()!=VISIBLE)
+                    && (getWidth()==0 || getWidth()>=dp(320));
+                roseTranslate.setVisibility(room?VISIBLE:GONE);
+                if(room)layoutParams.rightMargin+=dp(DEFAULT_HEIGHT);
             }
         } else {
             if (scheduledButton != null && scheduledButton.getTag() != null) {

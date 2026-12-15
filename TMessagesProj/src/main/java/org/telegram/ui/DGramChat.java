@@ -1,0 +1,156 @@
+package org.telegram.ui;
+
+import android.content.SharedPreferences;
+import android.graphics.*;
+import android.graphics.drawable.Drawable;
+import android.text.Spanned;
+import android.text.TextUtils;
+import android.widget.Toast;
+import com.google.mlkit.nl.languageid.LanguageIdentification;
+import com.google.mlkit.nl.languageid.LanguageIdentifier;
+import com.google.mlkit.nl.translate.*;
+import org.telegram.messenger.*;
+import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.ChatActivityEnterView;
+
+/** Presentation and draft state belong to a single open conversation. */
+final class DGramChat {
+    private final ChatActivity page;
+    private final SharedPreferences settings;
+    private final String key;
+    private int style, ticket;
+    private boolean busy;
+    private static final String[] names={"Как в приложении","Чёрная роза","Сиреневый вечер","Мята"};
+    private static final int[] accents={0,0xffec86b1,0xffb6a2ed,0xff88cbbd};
+    private static final int[] outgoing={0,0xfff5b8d0,0xffd8c6ff,0xffb3e5db};
+    private static final int[] incoming={0,0xf51e1820,0xf51f1a29,0xf5142221};
+
+    DGramChat(ChatActivity page,int account,long dialog){
+        this.page=page;
+        settings=MessagesController.getMainSettings(account);
+        key="dgram.chat.style."+UserConfig.getInstance(account).getClientUserId()+"."+dialog;
+        style=settings.getInt(key,0);
+        if(style<0 || style>=names.length)style=0;
+    }
+    boolean custom(){return style!=0;}
+    int color(int k) {
+
+            if(k==Theme.key_chat_outBubble) return outgoing[style];
+            if(k==Theme.key_chat_outBubbleSelected) return accents[style];
+            if(k==Theme.key_chat_inBubble) return incoming[style];
+            if(k==Theme.key_chat_inBubbleSelected) return androidx.core.graphics.ColorUtils.blendARGB(incoming[style],accents[style],.28f);
+            if(k==Theme.key_chat_outBubbleGradient1 || k==Theme.key_chat_outBubbleGradient2 || k==Theme.key_chat_outBubbleGradient3 || k==Theme.key_chat_outBubbleGradientAnimated) return 0;
+            if(k==Theme.key_chat_messageTextOut) return 0xff1d141b;
+            if(k==Theme.key_chat_messageLinkOut || k==Theme.key_chat_outTimeText || k==Theme.key_chat_outReplyLine || k==Theme.key_chat_outReplyNameText || k==Theme.key_chat_outSentCheck || k==Theme.key_chat_outSentCheckRead) return 0xff473346;
+            if(k==Theme.key_chat_messageTextIn) return 0xfff5f5f5;
+            if(k==Theme.key_chat_inTimeText) return 0xffc7bdc8;
+            if(k==Theme.key_chat_inReplyNameText || k==Theme.key_chat_inReplyLine || k==Theme.key_chat_messagePanelSend || k==Theme.key_chat_messageLinkIn) return accents[style];
+            return Integer.MIN_VALUE;
+    }
+    void choose(Runnable refresh){
+        page.showDialog(new AlertDialog.Builder(page.getParentActivity())
+            .setTitle("Оформление только на этом устройстве")
+            .setItems(names,(d,i)->{
+                style=i;
+                if(i==0)settings.edit().remove(key).apply();else settings.edit().putInt(key,i).apply();
+                refresh.run();
+            }).create());
+    }
+    Drawable wallpaper(){
+        return !custom()?null:new Petals(accents[style]);
+    }
+    static final class Petals extends Drawable {
+        private int opacity=255;
+        final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Path ribbon=new Path();
+        final int accent;
+        Shader glow,edge;
+        Petals(int accent){this.accent=accent;}
+        @Override protected void onBoundsChange(Rect r){
+            int w=r.width(),h=r.height();
+            if(w<=0 || h<=0)return;
+            int clear=accent & 0x00ffffff;
+            glow=new RadialGradient(.77f*w,.24f*h,w*.73f,clear|0x35000000,clear,Shader.TileMode.CLAMP);
+            edge=new LinearGradient(0,0,w,0,new int[]{clear,clear|0x50000000,clear|0xa8000000,clear},null,Shader.TileMode.CLAMP);
+            ribbon.rewind();
+            ribbon.moveTo(0,.29f*h);
+            ribbon.cubicTo(.36f*w,.04f*h,.62f*w,.42f*h,w,.19f*h);
+            ribbon.cubicTo(.62f*w,.38f*h,.4f*w,.04f*h,0,.29f*h);
+            ribbon.close();
+        }
+        @Override public void draw(Canvas c){
+            Rect r=getBounds();
+            if(glow==null)return;
+            int save=c.save();
+            c.translate(r.left,r.top);
+            p.setShader(null);p.setColor(0xff08080b);p.setAlpha(opacity);
+            c.drawRect(0,0,r.width(),r.height(),p);
+            p.setColor(Color.WHITE);p.setAlpha(opacity);
+            for(int i=0;i<2;i++){
+                p.setShader(glow);c.drawRect(0,0,r.width(),r.height(),p);
+                p.setShader(edge);c.drawPath(ribbon,p);
+                c.rotate(180,r.width()/2f,r.height()/2f);
+            }
+            c.restoreToCount(save);
+        }
+        @Override public void setAlpha(int alpha){opacity=alpha;invalidateSelf();}
+        @Override public void setColorFilter(ColorFilter f){p.setColorFilter(f);invalidateSelf();}
+        @Override public int getOpacity(){return PixelFormat.TRANSLUCENT;}
+    }
+    void leave(){ticket++;busy=false;}
+    private boolean active(int id){
+        return ticket==id && !page.isPaused() && page.getParentActivity()!=null &&
+            !SharedConfig.appLocked && !SharedConfig.isWaitingForPasscodeEnter;
+    }
+    private void hint(String message){
+        if(page.getParentActivity()!=null)Toast.makeText(page.getParentActivity(),message,Toast.LENGTH_SHORT).show();
+    }
+    void draft(ChatActivityEnterView field){
+        if(field==null || field.isEditingMessage() || field.isRecordingAudioVideo() || busy)return;
+        int account=page.getCurrentAccount();
+        long dialog=page.getDialogId();
+        String target=DGramLanguages.target(account,dialog,null);
+        CharSequence value=field.getFieldText();
+        if(!DGramSettingsActivity.localTranslation()){
+            hint("Включите локальный перевод в настройках DGram");return;
+        }
+        if(target==null || TextUtils.isEmpty(value)){
+            if(target==null)hint("Выберите язык для этой переписки");
+            page.presentFragment(new DGramLanguages(account,dialog));return;
+        }
+        if(value instanceof Spanned && ((Spanned)value).getSpans(0,value.length(),android.text.style.CharacterStyle.class).length!=0){
+            hint("Перевод доступен для текста без форматирования");return;
+        }
+        final String original=value.toString();
+        final int id=++ticket;
+        busy=true;
+        hint("Определяю язык…");
+        LanguageIdentifier identifier=LanguageIdentification.getClient();
+        identifier.identifyLanguage(original).addOnCompleteListener(detected->{
+            identifier.close();
+            if(!active(id)){if(ticket==id)busy=false;return;}
+            String source=detected.isSuccessful()?TranslateLanguage.fromLanguageTag(detected.getResult()):null;
+            if(source==null || source.equals(target)){
+                busy=false;hint(source==null?"Язык не определён или недоступен":"Текст уже на выбранном языке");return;
+            }
+            Translator client=Translation.getClient(new TranslatorOptions.Builder().setSourceLanguage(source).setTargetLanguage(target).build());
+            client.downloadModelIfNeeded().onSuccessTask(v->client.translate(original)).addOnCompleteListener(result->{
+                client.close();
+                if(ticket==id)busy=false;
+                if(!active(id) || page.getDialogId()!=dialog || !TextUtils.equals(original,field.getFieldText()))return;
+                if(!result.isSuccessful() || TextUtils.isEmpty(result.getResult())){
+                    hint("Не удалось перевести на устройстве");return;
+                }
+                String translated=result.getResult();
+                page.showDialog(new AlertDialog.Builder(page.getParentActivity()).setTitle("Перевод · "+source+" → "+target)
+                    .setMessage(translated)
+                    .setPositiveButton("Вставить в черновик",(d,i)->{
+                        if(active(id) && !field.isEditingMessage() && !field.isRecordingAudioVideo() &&
+                            page.getDialogId()==dialog && TextUtils.equals(original,field.getFieldText()))
+                            field.setFieldText(translated);
+                    }).setNegativeButton("Отмена",null).create());
+            });
+        });
+    }
+}

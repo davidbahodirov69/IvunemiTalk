@@ -1237,6 +1237,18 @@ public class ChatActivity extends BaseFragment implements
     private ThemeDelegate parentThemeDelegate;
     private ChatActivity parentChatActivity;
     public ThemeDelegate themeDelegate;
+    private DGramChat roseChat;
+    private Drawable roseOriginalBackground;
+    public void translateDGramDraft() {
+        if(roseChat!=null)roseChat.draft(chatActivityEnterView);
+    }
+    private void roseRedraw() {
+        if(roseChat==null || chatListView==null || themeDelegate==null)return;
+        chatListView.setBackground(roseChat.custom()?roseChat.wallpaper():roseOriginalBackground);
+        themeDelegate.refreshRose();
+        updateVisibleRows();
+        chatListView.invalidate();
+    }
     private ChatActivityMemberRequestsDelegate pendingRequestsDelegate;
     private final ChatMessagesMetadataController chatMessagesMetadataController = new ChatMessagesMetadataController(this);
     private TLRPC.TL_channels_sendAsPeers sendAsPeersObj;
@@ -3179,6 +3191,8 @@ public class ChatActivity extends BaseFragment implements
 
 
         agentBotChat = dialog_id > 0 && AppGlobalConfig.getInstance(currentAccount).agentBotIds.contains(dialog_id);
+        if (parentThemeDelegate == null && chatMode == MODE_DEFAULT && dialog_id!=0)
+            roseChat = new DGramChat(this,currentAccount,dialog_id);
         themeDelegate = parentThemeDelegate != null ? parentThemeDelegate : new ThemeDelegate();
         if (themeDelegate.isThemeChangeAvailable(false)) {
             observersGroup.addGlobal(NotificationCenter.needSetDayNightTheme);
@@ -3402,6 +3416,7 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onFragmentDestroy() {
+        if(roseChat!=null)roseChat.leave();
         if (channelMembershipMenu != null) channelMembershipMenu.dismissImmediately();
         TranscribeButton.stopLocal(dialog_id); // [DICTATION] on-device transcriptions of this chat's voice messages
         getMessagesController().setSkipPeerDialogOnLoad(classGuid, false);
@@ -3800,6 +3815,14 @@ public class ChatActivity extends BaseFragment implements
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(final int id) {
+                if (id==0x444753 && roseChat!=null) {
+                    roseChat.choose(ChatActivity.this::roseRedraw);
+                    return;
+                }
+                if (id==0x444754) {
+                    translateDGramDraft();
+                    return;
+                }
                 if (id == 0x444752) {
                     presentFragment(new DGramLanguages(currentAccount, dialog_id));
                     return;
@@ -4487,6 +4510,10 @@ public class ChatActivity extends BaseFragment implements
             if (ChatObject.isBoostSupported(currentChat) && (getUserConfig().isPremium() || ChatObject.isBoosted(chatInfo) || ChatObject.hasAdminRights(currentChat))) {
                 RLottieDrawable drawable = new RLottieDrawable(R.raw.boosts, dp(24), dp(24));
                 headerItem.lazilyAddSubItem(boost_group, drawable, LocaleController.getString(ChatObject.isChannelAndNotMegaGroup(currentChat) ? R.string.BoostingBoostChannelMenu : R.string.BoostingBoostGroupMenu));
+            }
+            if(roseChat!=null){
+                headerItem.lazilyAddSubItem(0x444753, R.drawable.msg_background, "Оформление DGram");
+                headerItem.lazilyAddSubItem(0x444754, R.drawable.msg_translate, "Перевести черновик");
             }
             headerItem.lazilyAddSubItem(0x444752, R.drawable.msg_translate, "Язык DGram Translate");
             translateItem = headerItem.lazilyAddSubItem(translate, R.drawable.msg_translate, LocaleController.getString(R.string.TranslateMessage));
@@ -6584,6 +6611,8 @@ public class ChatActivity extends BaseFragment implements
         chatListView.setDisableHighlightState(true);
         chatListView.setTag(1);
         chatListView.setVerticalScrollBarEnabled(!SharedConfig.chatBlurEnabled());
+        roseOriginalBackground=chatListView.getBackground();
+        if(roseChat!=null && roseChat.custom())chatListView.setBackground(roseChat.wallpaper());
         chatListView.setAdapter(chatAdapter = new ChatActivityAdapter(context));
         chatListView.setClipToPadding(false);
         if (ChatObject.isMonoForum(currentChat) || ChatObject.areTabsEnabled(currentChat)) {
@@ -31543,6 +31572,7 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onPause() {
+        if(roseChat!=null)roseChat.leave();
         if (channelMembershipMenu != null) channelMembershipMenu.dismissImmediately();
         org.telegram.messenger.FeedReports.pendingLink.left(); // a link cancelled here sends nothing later
         super.onPause();
@@ -44845,6 +44875,7 @@ public class ChatActivity extends BaseFragment implements
             if (!setup) {
                 updateCompactResources();
             }
+            if (roseChat!=null && roseChat.custom()) refreshRose();
             if (!setup && ThemeEditorView.getInstance() == null) {
                 Theme.refreshThemeColors(true, true);
             } else {
@@ -44854,6 +44885,10 @@ public class ChatActivity extends BaseFragment implements
 
         @Override
         public int getColor(int key) {
+            if(roseChat!=null && roseChat.custom()){
+                int override=roseChat.color(key);
+                if(override!=Integer.MIN_VALUE)return override;
+            }
             if (animatingColors != null) {
                 int index = animatingColors.indexOfKey(key);
                 if (index >= 0) {
@@ -44890,6 +44925,10 @@ public class ChatActivity extends BaseFragment implements
         }
 
         public int getCurrentColor(int key, boolean ignoreAnimation) {
+            if(roseChat!=null && roseChat.custom()){
+                int override=roseChat.color(key);
+                if(override!=Integer.MIN_VALUE)return override;
+            }
             if (chatTheme == null && backgroundDrawable == null) {
                 return Theme.getColor(key);
             }
@@ -44951,7 +44990,7 @@ public class ChatActivity extends BaseFragment implements
 
         @Override
         public Paint getPaint(String paintKey) {
-            return chatTheme != null || backgroundDrawable != null || ownCompactResources ? currentPaints.get(paintKey) : null;
+            return chatTheme != null || backgroundDrawable != null || ownCompactResources || (roseChat!=null && roseChat.custom()) ? currentPaints.get(paintKey) : null;
         }
 
         public boolean isThemeChangeAvailable(boolean canEdit) {
@@ -45211,6 +45250,15 @@ public class ChatActivity extends BaseFragment implements
             }
         }
 
+        private void refreshRose() {
+            currentDrawables.clear();
+            currentPaints.clear();
+            if(roseChat.custom() || chatTheme!=null || wallpaper!=null || ownCompactResources) {
+                Theme.createChatResources(ApplicationLoader.applicationContext,false);
+                initDrawables();
+                initPaints();
+            }
+        }
         private void initDrawables() {
             Map<String, Drawable> chatDrawablesMap = Theme.getThemeDrawablesMap();
             for (Map.Entry<String, Drawable> entry : chatDrawablesMap.entrySet()) {
