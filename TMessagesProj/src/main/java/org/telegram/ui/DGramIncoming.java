@@ -30,7 +30,7 @@ public final class DGramIncoming {
     }
     void start(){
         stop();
-        if(!DGramLanguages.auto(account,dialog) || DialogObject.isEncryptedDialog(dialog))return;
+        if(page.isPeerNoForwards() || !DGramLanguages.auto(account,dialog) || DialogObject.isEncryptedDialog(dialog))return;
         target=DGramLanguages.incoming(account,dialog);
         if(target==null){warn("Выберите язык DGram Translate");return;}
         enabled=true;

@@ -18,28 +18,6 @@ public class DGramSettingsActivity extends RosePage {
         return !photo.isVideo && !photo.isLivePhoto() && photo.ttl == 0 && !photo.hasSpoiler && photo.starsAmount == 0 && photo.path != null;
     }
 
-    private void editPalette() {
-        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Палитра DGram").setItems(DGramPalette.LABELS, (dialog, i) -> {
-            android.widget.EditText input = new android.widget.EditText(getParentActivity());
-            input.setSingleLine(true);
-            input.setText(DGramPalette.color(i));
-            input.selectAll();
-            input.setTextColor(org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_dialogTextBlack));
-            input.setHint("#EC86B1");
-            input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(7)});
-            showDialog(new AlertDialog.Builder(getParentActivity()).setTitle(DGramPalette.LABELS[i]).setView(input)
-                    .setPositiveButton("Применить", (d, which) -> {
-                        String value = input.getText().toString().trim();
-                        if (!value.matches("#?[0-9a-fA-F]{6}")) {
-                            android.widget.Toast.makeText(getParentActivity(), "Введи шесть цифр или букв от A до F", android.widget.Toast.LENGTH_SHORT).show();
-                            return;
-                        }
-                        DGramPalette.save(i, value.startsWith("#") ? value : "#" + value);
-                        applyRose();
-                    }).setNegativeButton("Отмена", null).create());
-        }).create());
-    }
-
     public static boolean leftButtons() { return prefs().getBoolean("dgram.leftButtons", false); }
 
     private void applyRose() {
@@ -85,12 +63,16 @@ public class DGramSettingsActivity extends RosePage {
         body.removeAllViews();
         brand(card(null), "Black Rose");
         LinearLayout design = card("Оформление");
-        row(design, "Палитра DGram", "Фон, панели, акценты и текст", null, this::editPalette);
+        row(design,"DGram Studio","Палитра, градиенты, стекло и сохранённые темы",null,()->presentFragment(new DGramStudio()));
+        row(design,"Экономия ресурсов","Отключает подсветку панелей и волны в переписке",DGramPalette.economy(),()->{
+            prefs().edit().putBoolean("dgram.economy",!DGramPalette.economy()).apply();populate();
+        });
+        row(design,"Хранилище и автоочистка","Лимит кеша и сроки хранения на устройстве",null,()->presentFragment(new CacheControlActivity()));
         row(design, "Темы, фон и скругления", null, null, () -> select(1));
         row(design, "Кнопки чатов слева", null, leftButtons(), () -> select(11));
         row(design, "Анимации переходов", null, SharedConfig.animationsEnabled(), () -> select(2));
         row(design, "Главный экран", "Вкладки, папки, аватарки и кнопки", null, () -> select(3));
-        row(design, "Вернуть Black Rose", "Сбросить шесть цветов палитры", null, () ->
+        row(design, "Вернуть Black Rose", "Сбросить палитру, стекло и анимацию панелей", null, () ->
             showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Восстановить цвета Black Rose?")
             .setPositiveButton("Восстановить",(d,w)->{DGramPalette.reset(); applyRose();})
             .setNegativeButton("Отмена",null).create()));
@@ -98,6 +80,7 @@ public class DGramSettingsActivity extends RosePage {
         row(media, "Фото без сжатия", "Как файл, когда это разрешено", originalPhotos(), () -> select(6));
         row(media, "Видеосообщения", "Разрешение, частота и битрейт", null, () -> select(4));
         row(media, "Голосовые", "Запись и шумоподавление", null, () -> select(5));
+        row(media,"DGram Media","Разрешение, FPS и битрейт видео",null,()->presentFragment(new DGramMedia()));
         row(media, "Сжатие видео", VIDEO[videoPreset()], null, () -> select(7));
         LinearLayout chats = card("Переписка");
         row(chats, "DGram Translate", "Языки и загруженные пакеты", null, () -> presentFragment(new DGramLanguages(currentAccount,0)));

@@ -9933,6 +9933,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             videoEditedInfo.resultWidth = resultWidth;
             videoEditedInfo.resultHeight = resultHeight;
             videoEditedInfo.bitrate = muteVideo || sendPhotoType == SELECT_TYPE_AVATAR ? -1 : bitrate;
+            if(!muteVideo && sendPhotoType!=SELECT_TYPE_AVATAR && (resultWidth!=originalWidth || resultHeight!=originalHeight)){
+                videoEditedInfo.framerate=org.telegram.ui.DGramMedia.fps(videoEditedInfo.framerate);
+                videoEditedInfo.bitrate=org.telegram.ui.DGramMedia.bitrate(videoEditedInfo.bitrate);
+            }
         }
         videoEditedInfo.cropState = editState.cropState;
         if (videoEditedInfo.cropState != null) {
@@ -21611,7 +21615,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         }
         if (resultWidth % 4 != 0 || resultHeight % 4 != 0) {
             resultWidth -= resultWidth % 4;
-            resultWidth -= resultHeight % 4;
+            resultHeight -= resultHeight % 4;
         }
         return new Size(resultWidth, resultHeight);
     }
@@ -21656,6 +21660,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 encoderBitrate = MediaController.extractRealEncoderBitrate(resultWidth, resultHeight, bitrate, false);
             } else {
                 bitrate = MediaController.makeVideoBitrate(originalHeight, originalWidth, originalBitrate, resultHeight, resultWidth);
+                if(!muteVideo)bitrate=org.telegram.ui.DGramMedia.bitrate(bitrate);
                 encoderBitrate = MediaController.extractRealEncoderBitrate(resultWidth, resultHeight, bitrate, false);
             }
             videoFramesSize = (long) (encoderBitrate / 8 * videoDuration / 1000);
@@ -21866,6 +21871,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     }
 
     private int selectCompression() {
+        int custom=org.telegram.ui.DGramMedia.preset(compressionsCount);
+        if(custom>=0 && sendPhotoType!=SELECT_TYPE_AVATAR && !muteVideo)return custom;
         int preset = org.telegram.ui.DGramSettingsActivity.videoPreset();
         if (preset > 0 && compressionsCount > 0) {
             return preset == 1 ? 0 : preset == 2 ? (compressionsCount - 1) / 2 : compressionsCount - 1;

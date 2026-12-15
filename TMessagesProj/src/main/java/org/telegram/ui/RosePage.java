@@ -29,7 +29,7 @@ abstract class RosePage extends BaseFragment {
         accent = Color.parseColor(DGramPalette.color(2));
         ink = readable(Color.parseColor(DGramPalette.color(4)), panel);
         muted = readable(Color.parseColor(DGramPalette.color(5)), panel);
-        effects = SharedConfig.animationsEnabled() && !((android.os.PowerManager)c.getSystemService(Context.POWER_SERVICE)).isPowerSaveMode();
+        effects = !DGramPalette.economy() && SharedConfig.animationsEnabled() && !((android.os.PowerManager)c.getSystemService(Context.POWER_SERVICE)).isPowerSaveMode();
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setBackgroundColor(bg);
         actionBar.setItemsColor(readable(accent, bg), false);
@@ -50,7 +50,7 @@ abstract class RosePage extends BaseFragment {
                 super.dispatchDraw(canvas);
             }
         };
-        scroll.setBackgroundColor(bg);
+        scroll.setBackground(new DGramFill(DGramPalette.style(0),0,255));
         scroll.setVerticalScrollBarEnabled(false);
         body = column(c);
         body.setPadding(dp(16),dp(12),dp(16),dp(64));
@@ -60,7 +60,7 @@ abstract class RosePage extends BaseFragment {
         if (effects) {
             body.setTranslationY(dp(9));
             body.setAlpha(.5f);
-            body.animate().translationY(0).alpha(1).setDuration(210).start();
+            body.animate().translationY(0).alpha(1).setDuration(DGramPalette.setting("speed",210)).start();
         }
         return fragmentView;
     }
@@ -89,12 +89,8 @@ abstract class RosePage extends BaseFragment {
             body.addView(t);
         }
         LinearLayout group = column(c);
-        GradientDrawable glass = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-            new int[]{effects ? androidx.core.graphics.ColorUtils.blendARGB(panel,accent,.075f) : panel,
-                      effects ? alpha(panel,236) : panel});
-        glass.setCornerRadius(dp(22));
-        glass.setStroke(Math.max(1,dp(.6f)),alpha(accent,52));
-        group.setBackground(glass);
+        int strength=effects?DGramPalette.setting("glass",38):0;
+        group.setBackground(new DGramFill(DGramPalette.style(1),dp(DGramPalette.setting("radius",22)),255-strength/2));
         group.setClipToOutline(true);
         group.setPadding(0,dp(3),0,dp(3));
         body.addView(group,-1,-2);
@@ -149,11 +145,11 @@ abstract class RosePage extends BaseFragment {
         group.addView(r,-1,-2);
     }
     void button(String caption,Runnable click) {
-        TextView t=label(caption,16,readable(Color.BLACK,accent),true);
+        TextView t=label(caption,16,readable(Color.BLACK,Color.parseColor(DGramPalette.color(7))),true);
         GradientDrawable fill=new GradientDrawable();
         fill.setColor(accent);
         fill.setCornerRadius(dp(19));
-        t.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33000000),fill,null));
+        t.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33000000),new DGramFill(DGramPalette.style(7),dp(19),255),null));
         t.setGravity(Gravity.CENTER);
         t.setMinimumHeight(dp(52));
         t.setOnClickListener(v->click.run());

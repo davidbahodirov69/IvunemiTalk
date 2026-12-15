@@ -110,6 +110,37 @@ final class DGramChat {
     private void hint(String message){
         if(page.getParentActivity()!=null)Toast.makeText(page.getParentActivity(),message,Toast.LENGTH_SHORT).show();
     }
+    void replies(ChatActivityEnterView field){
+        if(field==null || field.isEditingMessage() || field.isRecordingAudioVideo())return;
+        String slot="dgram.replies."+UserConfig.getInstance(page.getCurrentAccount()).getClientUserId();
+        java.util.TreeSet<String> values=new java.util.TreeSet<>(settings.getStringSet(slot,java.util.Collections.emptySet()));
+        java.util.ArrayList<String> labels=new java.util.ArrayList<>(values);
+        labels.add("＋  Создать общий шаблон");
+        page.showDialog(new AlertDialog.Builder(page.getParentActivity()).setTitle("Шаблоны аккаунта")
+            .setItems(labels.toArray(new String[0]),(d,i)->{
+                if(i==labels.size()-1){
+                    android.widget.EditText input=new android.widget.EditText(page.getParentActivity());
+                    input.setHint("Без паролей и личных данных");input.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+                    input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(512)});
+                    page.showDialog(new AlertDialog.Builder(page.getParentActivity()).setTitle("Доступен во всех чатах аккаунта").setView(input)
+                        .setPositiveButton("Сохранить",(a,b)->{
+                            String s=input.getText().toString().trim();
+                            if(values.size()>=40){hint("До 40 шаблонов");return;}
+                            if(!s.isEmpty()){values.add(s);settings.edit().putStringSet(slot,values).apply();}
+                        }).setNegativeButton("Отмена",null).create());
+                }else{
+                    String text=labels.get(i);
+                    page.showDialog(new AlertDialog.Builder(page.getParentActivity()).setMessage(text)
+                        .setPositiveButton("Вставить",(a,b)->{
+                            if(page.isPaused() || field.isEditingMessage() || field.isRecordingAudioVideo())return;
+                            CharSequence existing=field.getFieldText();
+                            field.setFieldText(TextUtils.isEmpty(existing)?text:TextUtils.concat(existing," ",text));
+                        }).setNegativeButton("Отмена",null).setNeutralButton("Удалить",(a,b)->{
+                            values.remove(text);settings.edit().putStringSet(slot,values).apply();
+                        }).create());
+                }
+            }).create());
+    }
     void draft(ChatActivityEnterView field){
         if(field==null || field.isEditingMessage() || field.isRecordingAudioVideo() || busy)return;
         int account=page.getCurrentAccount();

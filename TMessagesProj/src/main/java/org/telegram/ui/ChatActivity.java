@@ -3822,6 +3822,7 @@ public class ChatActivity extends BaseFragment implements
                     roseChat.choose(ChatActivity.this::roseRedraw);
                     return;
                 }
+                if(id==0x444755 && roseChat!=null){roseChat.replies(chatActivityEnterView);return;}
                 if (id==0x444754) {
                     translateDGramDraft();
                     return;
@@ -4516,6 +4517,7 @@ public class ChatActivity extends BaseFragment implements
             }
             if(roseChat!=null){
                 headerItem.lazilyAddSubItem(0x444753, R.drawable.msg_background, "Оформление DGram");
+                headerItem.lazilyAddSubItem(0x444755,R.drawable.msg_edit,"Быстрые ответы DGram");
                 headerItem.lazilyAddSubItem(0x444754, R.drawable.msg_translate, "Перевести черновик");
             }
             headerItem.lazilyAddSubItem(0x444752, R.drawable.msg_translate, "Язык DGram Translate");
@@ -5405,7 +5407,7 @@ public class ChatActivity extends BaseFragment implements
             private DGramChat.Petals roseBackdrop;
             @Override
             public void onDraw(Canvas c) {
-                if (roseChat!=null && !roseChat.custom() && themeDelegate!=null &&
+                if (roseChat!=null && !roseChat.custom() && !DGramPalette.economy() && themeDelegate!=null &&
                     themeDelegate.wallpaper==null && themeDelegate.chatTheme==null &&
                     "dgram.attheme".equals(Theme.getActiveTheme().assetName) &&
                     Theme.getActiveTheme().overrideWallpaper==null && SharedConfig.animationsEnabled()) {

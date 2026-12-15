@@ -1,0 +1,179 @@
+package org.telegram.ui;
+
+import android.content.*;
+import android.graphics.*;
+import android.view.*;
+import android.widget.*;
+import android.text.*;
+import java.util.*;
+import org.telegram.messenger.MessagesController;
+import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.ActionBar.Theme;
+import static org.telegram.messenger.AndroidUtilities.dp;
+
+final class DGramStudio extends RosePage {
+    final SharedPreferences prefs=MessagesController.getGlobalMainSettings();
+    int selected=-1,point;
+    DGramStyle draft;
+    float[] hsv=new float[3];
+    EditText hex;
+    View preview,box;
+    boolean updating;
+    @Override String title(){return "DGram Studio";}
+    private void apply(){
+        Theme.switchThemeWithReveal(Theme.getTheme("DGram"),Theme.isCurrentThemeNight(),-1,null);
+        finishFragment();
+    }
+    private String export(){
+        StringBuilder b=new StringBuilder("DGRAM1");
+        for(int i=0;i<9;i++)b.append('|').append(DGramPalette.style(i));
+        return b.toString();
+    }
+    private void restore(String raw){
+        try{
+            DGramStyle[] styles=DGramStyle.parse(raw);
+            showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Заменить текущую палитру?")
+                .setPositiveButton("Применить",(d,i)->{
+                    SharedPreferences.Editor e=prefs.edit();
+                    for(int j=0;j<9;j++)DGramPalette.store(e,j,styles[j]);
+                    e.apply();apply();
+                }).setNegativeButton("Отмена",null).create());
+        }catch(Exception bad){Toast.makeText(body.getContext(),"Проверьте код палитры DGram",Toast.LENGTH_SHORT).show();}
+    }
+    interface Picker { void accept(int value); }
+    private void slider(LinearLayout group,String name,int min,int max,int value,Picker changed){
+        TextView title=label(name+" · "+value,14,ink,false);title.setPadding(dp(16),dp(8),0,0);group.addView(title);
+        SeekBar bar=new SeekBar(body.getContext());bar.setMax(max-min);bar.setProgress(value-min);
+        bar.setContentDescription(name);
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            public void onProgressChanged(SeekBar s,int v,boolean user){if(user){title.setText(name+" · "+(min+v));changed.accept(min+v);}}
+            public void onStartTrackingTouch(SeekBar s){}
+            public void onStopTrackingTouch(SeekBar s){}
+        });group.addView(bar,-1,dp(42));
+    }
+    @Override void populate(){
+        body.removeAllViews();
+        if(selected>=0){editor();return;}
+        LinearLayout palette=card("Палитра");
+        for(int i=0;i<9;i++){
+            int n=i;
+            row(palette,DGramPalette.LABELS[n],DGramPalette.color(n),null,()->{
+                selected=n;point=0;draft=DGramPalette.style(n);populate();
+            });
+            View swatch=new View(body.getContext());
+            swatch.setBackground(new DGramFill(DGramPalette.style(n),dp(4),255));palette.addView(swatch,-1,dp(8));
+        }
+        LinearLayout glass=card("Панели DGram");
+        slider(glass,"Интенсивность стекла",0,100,DGramPalette.setting("glass",38),v->{
+            prefs.edit().putInt("dgram.glass",v).apply();glass.setAlpha(1-v/500f);
+        });
+        slider(glass,"Радиус",0,36,DGramPalette.setting("radius",22),v->{
+            prefs.edit().putInt("dgram.radius",v).apply();glass.setBackground(new DGramFill(DGramPalette.style(1),dp(v),255));
+        });
+        slider(glass,"Переходы, мс",80,450,DGramPalette.setting("speed",210),v->prefs.edit().putInt("dgram.speed",v).apply());
+        LinearLayout saved=card("Мои палитры");
+        row(saved,"Сохранить палитру","Только оформление, без данных аккаунта",null,()->{
+            EditText input=new EditText(body.getContext());input.setSingleLine();input.setTextColor(ink);
+            showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Имя палитры").setView(input).setPositiveButton("Сохранить",(d,i)->{
+                String name=input.getText().toString().trim();
+                if(name.isEmpty() || name.length()>40)return;
+                prefs.edit().putString("dgram.saved."+name,export()).apply();populate();
+            }).setNegativeButton("Отмена",null).create());
+        });
+        for(String k:new TreeSet<>(prefs.getAll().keySet()))if(k.startsWith("dgram.saved."))
+            row(saved,k.substring(12),"Применить палитру",null,()->restore(prefs.getString(k,"")));
+        row(saved,"Экспорт","Скопировать код палитры",null,()->{
+            ((android.content.ClipboardManager)body.getContext().getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("DGram",export()));
+            Toast.makeText(body.getContext(),"Палитра скопирована",Toast.LENGTH_SHORT).show();
+        });
+        row(saved,"Импорт","Вставьте код DGRAM1",null,()->{
+            EditText input=new EditText(body.getContext());input.setTextColor(ink);
+            input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(640)});
+            showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Код палитры").setView(input)
+                .setPositiveButton("Проверить",(d,i)->restore(input.getText().toString().trim())).setNegativeButton("Отмена",null).create());
+        });
+    }
+    private void refresh(boolean rewrite){
+        if(rewrite){
+            updating=true;hex.setText(draft.colors[point]);hex.setSelection(hex.length());updating=false;
+        }
+        box.invalidate();
+        preview.setBackground(new DGramFill(draft,dp(15),255));
+    }
+    private View spectrum(boolean hue){
+        return new View(body.getContext()){
+            final Paint brush=new Paint(Paint.ANTI_ALIAS_FLAG);
+            @Override protected void onDraw(Canvas canvas){
+                float w=getWidth(),h=getHeight();
+                if(w==0 || h==0)return;
+                if(hue)brush.setShader(new LinearGradient(0,0,w,0,new int[]{Color.RED,Color.YELLOW,Color.GREEN,Color.CYAN,Color.BLUE,Color.MAGENTA,Color.RED},null,Shader.TileMode.CLAMP));
+                else brush.setShader(new LinearGradient(0,0,w,0,Color.WHITE,Color.HSVToColor(new float[]{hsv[0],1,1}),Shader.TileMode.CLAMP));
+                canvas.drawRect(0,0,w,h,brush);
+                if(!hue){
+                    brush.setShader(new LinearGradient(0,0,0,h,0,Color.BLACK,Shader.TileMode.CLAMP));canvas.drawRect(0,0,w,h,brush);
+                }
+                brush.setShader(null);brush.setStyle(Paint.Style.STROKE);brush.setStrokeWidth(dp(3));brush.setColor(Color.WHITE);
+                canvas.drawCircle(w*(hue?hsv[0]/360:hsv[1]),h*(hue?.5f:1-hsv[2]),dp(9),brush);brush.setStyle(Paint.Style.FILL);
+            }
+            @Override public boolean onTouchEvent(MotionEvent e){
+                int a=e.getActionMasked();
+                getParent().requestDisallowInterceptTouchEvent(a!=MotionEvent.ACTION_UP && a!=MotionEvent.ACTION_CANCEL);
+                if(a==MotionEvent.ACTION_CANCEL)return true;
+                float x=Math.max(0,Math.min(1,e.getX()/Math.max(1,getWidth())));
+                if(hue)hsv[0]=359.99f*x;
+                else{hsv[1]=x;hsv[2]=1-Math.max(0,Math.min(1,e.getY()/Math.max(1,getHeight())));}
+                draft.colors[point]=String.format(Locale.ROOT,"#%06X",Color.HSVToColor(hsv)&0xffffff);
+                refresh(true);invalidate();return true;
+            }
+        };
+    }
+    private void editor(){
+        LinearLayout controls=card(DGramPalette.LABELS[selected]);
+        Color.colorToHSV(Color.parseColor(draft.colors[point]),hsv);
+        hex=new EditText(body.getContext());hex.setSingleLine();hex.setTextColor(ink);hex.setHint("HEX");
+        hex.setFilters(new InputFilter[]{new InputFilter.LengthFilter(7)});controls.addView(hex,-1,dp(48));
+        preview=new View(body.getContext());controls.addView(preview,-1,dp(54));
+        box=spectrum(false);controls.addView(box,-1,dp(188));
+        View hue=spectrum(true);controls.addView(hue,-1,dp(34));
+        hex.addTextChangedListener(new TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int st,int c,int a){}
+            public void onTextChanged(CharSequence s,int st,int b,int c){}
+            public void afterTextChanged(Editable s){
+                if(updating || !s.toString().matches("#?[a-fA-F0-9]{6}"))return;
+                draft.colors[point]=s.length()==7?s.toString():"#"+s;
+                Color.colorToHSV(Color.parseColor(draft.colors[point]),hsv);refresh(false);hue.invalidate();
+            }
+        });
+        refresh(true);
+        boolean surface=selected==0 || selected==1 || selected==7;
+        if(surface || selected==3){
+            for(int j=0;j<draft.colors.length;j++){
+                int k=j;row(controls,(j==point?"✓  ":"")+"Цвет "+(j+1),draft.colors[j],null,()->{point=k;populate();});
+            }
+            if(draft.colors.length<4)row(controls,draft.colors.length==1?"Градиент":"＋  Добавить цвет",null,null,()->{
+                int n=draft.colors.length;draft.colors=Arrays.copyOf(draft.colors,n+1);draft.colors[n]=DGramPalette.color(2);point=n;populate();
+            });
+            if(draft.colors.length>1)row(controls,"Один цвет","Оставить выбранный",null,()->{draft.colors=new String[]{draft.colors[point]};point=0;populate();});
+        }
+        if(surface && draft.colors.length>1){
+            slider(controls,"Угол",0,359,draft.angle,v->{draft.angle=v;refresh(false);});
+            if(draft.colors.length>2)slider(controls,"Положение",5,95,draft.stop,v->{draft.stop=v;refresh(false);});
+        }
+        if(selected==1 || selected==7)slider(controls,"Непрозрачность",40,100,draft.alpha,v->{draft.alpha=v;refresh(false);});
+        row(controls,"В избранное","Сохранить этот образец",null,()->{
+            Set<String> fav=new HashSet<>(prefs.getStringSet("dgram.faves",Collections.emptySet()));
+            if(fav.size()<24){fav.add(draft.toString());prefs.edit().putStringSet("dgram.faves",fav).apply();populate();}
+        });
+        for(String f:prefs.getStringSet("dgram.faves",Collections.emptySet())){
+            DGramStyle saved=new DGramStyle(f);
+            if(saved.colors.length>1 && !surface && selected!=3)continue;
+            row(controls,TextUtils.join(" · ",saved.colors),null,null,()->{draft=saved;point=0;populate();});
+        }
+        row(controls,"Сбросить цвет",null,null,()->{draft=DGramPalette.original(selected);point=0;populate();});
+        row(controls,"Отмена",null,null,()->{selected=-1;populate();});
+        button("Применить",()->{
+            if(!hex.getText().toString().matches("#?[a-fA-F0-9]{6}")){hex.setError("Нужно 6 символов HEX");return;}
+            SharedPreferences.Editor e=prefs.edit();DGramPalette.store(e,selected,draft);e.apply();apply();
+        });
+    }
+}
