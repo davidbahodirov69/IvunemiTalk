@@ -101,7 +101,7 @@ public class DGramSettingsActivity extends RosePage {
         row(media, "Сжатие видео", VIDEO[videoPreset()], null, () -> select(7));
         LinearLayout chats = card("Переписка");
         row(chats, "DGram Translate", "Языки и загруженные пакеты", null, () -> presentFragment(new DGramLanguages(currentAccount,0)));
-        row(chats, "Локальный перевод", "Вручную. Для загрузки модели нужен интернет", localTranslation(), () -> select(8));
+        row(chats, "Локальный перевод", "Перевод на устройстве. Загрузка пакетов по Wi-Fi", localTranslation(), () -> select(8));
         row(chats, "Скрытые чаты", "Код приложения защищает список только на этом устройстве", null, () -> select(9));
         LinearLayout lock = card("Защита DGram");
         boolean hasCode = !SharedConfig.passcodeHash.isEmpty();

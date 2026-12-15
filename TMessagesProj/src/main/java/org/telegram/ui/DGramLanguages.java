@@ -14,6 +14,22 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 
 public final class DGramLanguages extends RosePage {
     private final String key;
+    private static android.content.SharedPreferences prefs(){return MessagesController.getGlobalMainSettings();}
+    static boolean auto(int account,long dialog){
+        return DGramSettingsActivity.localTranslation() && prefs().getBoolean("dgram.auto",false)
+            && prefs().getBoolean(key(account,dialog)+".on",true);
+    }
+    static boolean both(int account,long dialog){
+        return prefs().getBoolean(key(account,dialog)+".both",prefs().getBoolean("dgram.both",true));
+    }
+    static String incoming(int account,long dialog){
+        String fallback=TranslateLanguage.fromLanguageTag(org.telegram.messenger.LocaleController.getInstance().getCurrentLocale().toLanguageTag());
+        return target(account,dialog,fallback);
+    }
+    private void toggle(LinearLayout group,String title,String sub,String id,boolean fallback){
+        boolean state=prefs().getBoolean(id,fallback);
+        row(group,title,sub,state,()->{prefs().edit().putBoolean(id,!state).apply();populate();});
+    }
     private final RemoteModelManager models = RemoteModelManager.getInstance();
     private final Set<String> available = new HashSet<>(), busy = new HashSet<>();
     private final List<String> languages = new ArrayList<>(TranslateLanguage.getAllLanguages());
@@ -41,7 +57,16 @@ public final class DGramLanguages extends RosePage {
     }
     @Override String title() { return "DGram Translate"; }
     @Override void populate() {
+        body.removeAllViews();
         boolean global=key.equals(key(0,0));
+        LinearLayout controls=card("На устройстве");
+        toggle(controls,"Автоперевод во всех чатах","Для входящих текстов. Скачайте нужные пакеты ниже.","dgram.auto",false);
+        if(!global) toggle(controls,"Разрешить в этом чате","При включённом автопереводе",key+".on",true);
+        toggle(controls,"Оригинал рядом с переводом","Нажмите на карточку, чтобы сменить вид",global?"dgram.both":key+".both",global || prefs().getBoolean("dgram.both",true));
+        if(!global)row(controls,"Язык черновика", "По умолчанию совпадает с языком перевода",null,()->outgoing());
+        if(!DGramSettingsActivity.localTranslation())row(controls,"Локальный перевод выключен","Включите его в настройках DGram",null,null);
+        if(!languages.contains("uz"))row(controls,"Узбекский пока недоступен","В ML Kit нет локальной модели. Текст не отправляется в облако.",null,null);
+        row(controls,"Google ML Kit","Автоперевод использует только установленные пакеты. Машинный перевод может содержать ошибки.",null,null);
         LinearLayout header=card(null);
         summary=label("",16,ink,true);
         summary.setPadding(dp(16),dp(14),dp(16),dp(12));
@@ -62,6 +87,18 @@ public final class DGramLanguages extends RosePage {
         });
         render();
         refresh();
+    }
+    static String draftTarget(int a,long d){
+        return prefs().getString(key(a,d)+".draft",target(a,d,null));
+    }
+    private void outgoing(){
+        String[] items=new String[languages.size()+1];
+        items[0]="Как для входящих";
+        String selected=prefs().getString(key+".draft",null);
+        for(int i=0;i<languages.size();i++)items[i+1]=(languages.get(i).equals(selected)?"✓  ":"")+name(languages.get(i));
+        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Язык черновика").setItems(items,(d,i)->{
+            prefs().edit().putString(key+".draft",i==0?null:languages.get(i-1)).apply();
+        }).create());
     }
     private void choose(String code) {
         MessagesController.getGlobalMainSettings().edit().putString(key,code).apply();

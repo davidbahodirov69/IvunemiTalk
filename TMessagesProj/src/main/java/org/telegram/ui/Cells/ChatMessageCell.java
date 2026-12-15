@@ -1116,6 +1116,22 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     public float parentViewTopOffset;
 
     boolean attachedToWindow;
+    private org.telegram.ui.DGramIncoming roseSource;
+    private org.telegram.ui.DGramIncoming.Card roseCard;
+    public void roseBind(org.telegram.ui.DGramIncoming source){
+        if(roseSource!=null)roseSource.detach(this);
+        roseSource=source;
+        if(source!=null && attachedToWindow)source.attach(this);
+    }
+    public void roseSetCard(org.telegram.ui.DGramIncoming.Card card){
+        if(roseCard==card)return;
+        roseCard=card;
+        requestLayout();invalidate();
+    }
+    @Override protected void dispatchDraw(Canvas canvas){
+        super.dispatchDraw(canvas);
+        if(roseCard!=null)roseCard.draw(canvas);
+    }
     public boolean isCellAttachedToWindow() {
         return attachedToWindow;
     }
@@ -2398,6 +2414,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     private boolean checkTextBlockMotionEvent(MotionEvent event) {
+        if(roseCard!=null && roseCard.hide())return false;
         if (!(currentMessageObject.type == MessageObject.TYPE_TEXT || currentMessageObject.type == MessageObject.TYPE_EMOJIS || currentMessageObject.type == MessageObject.TYPE_STORY_MENTION) || currentMessageObject.textLayoutBlocks == null || currentMessageObject.textLayoutBlocks.isEmpty() || !(currentMessageObject.messageText instanceof Spannable)) {
             return false;
         }
@@ -4373,6 +4390,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
+        if(roseCard!=null && roseCard.touch(event))return true;
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN) lastTouchDownTime = event.getDownTime();
         if (currentMessageObject == null || delegate != null && !delegate.canPerformActions() || animationRunning) {
             if (currentMessageObject != null && currentMessageObject.richLayout != null
@@ -5887,6 +5905,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             replyTaskCheckbox.onDetachedFromWindow();
         }
         attachedToWindow = false;
+        if(roseSource!=null)roseSource.detach(this);
         if (groupMedia != null) {
             groupMedia.onDetachedFromWindow();
         }
@@ -6020,6 +6039,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
 
         attachedToWindow = true;
+        if(roseSource!=null)roseSource.attach(this);
 
         animationOffsetX = 0;
         slidingOffsetX = 0;
@@ -12273,6 +12293,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             resultHeight = botDraftHeightController.getOverrideMeasureHeight(currentMessageObject, normHeight);
         }
 
+        if(roseCard!=null)resultHeight+=roseCard.measure(MeasureSpec.getSize(widthMeasureSpec));
         additionalPaddingHeight = Math.max(0, resultHeight - normHeight);
 
         setMeasuredDimension(
@@ -13920,6 +13941,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     public void drawMessageText(Canvas canvas) {
+        if(roseCard!=null && roseCard.hide()){
+            canvas.drawText("•••",textX,textY+dp(14),Theme.chat_msgTextPaint);
+            return;
+        }
         if (currentMessageObject == null || currentMessageObject.isSponsored()) {
             return;
         }
@@ -23561,6 +23586,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     @Override
     public boolean performAccessibilityAction(int action, Bundle arguments) {
+        if(action==0x44475241 && roseCard!=null && roseCard.valid()){roseCard.toggle();return true;}
         if (delegate != null && delegate.onAccessibilityAction(action, arguments)) {
             return false;
         }
@@ -23665,6 +23691,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     @Override
     public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
+        if(roseCard!=null && roseCard.valid())info.addAction(new AccessibilityNodeInfo.AccessibilityAction(0x44475241,roseCard.action()));
         super.onInitializeAccessibilityNodeInfo(info);
     }
 

@@ -1238,6 +1238,7 @@ public class ChatActivity extends BaseFragment implements
     private ChatActivity parentChatActivity;
     public ThemeDelegate themeDelegate;
     private DGramChat roseChat;
+    private DGramIncoming roseIncoming;
     private Drawable roseOriginalBackground;
     public void translateDGramDraft() {
         if(roseChat!=null)roseChat.draft(chatActivityEnterView);
@@ -3193,6 +3194,7 @@ public class ChatActivity extends BaseFragment implements
         agentBotChat = dialog_id > 0 && AppGlobalConfig.getInstance(currentAccount).agentBotIds.contains(dialog_id);
         if (parentThemeDelegate == null && chatMode == MODE_DEFAULT && dialog_id!=0)
             roseChat = new DGramChat(this,currentAccount,dialog_id);
+        if(chatMode==MODE_DEFAULT)roseIncoming=new DGramIncoming(this,currentAccount,dialog_id);
         themeDelegate = parentThemeDelegate != null ? parentThemeDelegate : new ThemeDelegate();
         if (themeDelegate.isThemeChangeAvailable(false)) {
             observersGroup.addGlobal(NotificationCenter.needSetDayNightTheme);
@@ -3417,6 +3419,7 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onFragmentDestroy() {
         if(roseChat!=null)roseChat.leave();
+        if(roseIncoming!=null)roseIncoming.stop();
         if (channelMembershipMenu != null) channelMembershipMenu.dismissImmediately();
         TranscribeButton.stopLocal(dialog_id); // [DICTATION] on-device transcriptions of this chat's voice messages
         getMessagesController().setSkipPeerDialogOnLoad(classGuid, false);
@@ -31354,6 +31357,7 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onResume() {
         super.onResume();
+        if(roseIncoming!=null)roseIncoming.start();
         checkShowBlur(false);
         activityResumeTime = System.currentTimeMillis();
         if (wasPaused && currentUser != null && currentUser.bot && chatMode == MODE_DEFAULT) {
@@ -31583,6 +31587,7 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onPause() {
         if(roseChat!=null)roseChat.leave();
+        if(roseIncoming!=null)roseIncoming.stop();
         if (channelMembershipMenu != null) channelMembershipMenu.dismissImmediately();
         org.telegram.messenger.FeedReports.pendingLink.left(); // a link cancelled here sends nothing later
         super.onPause();
@@ -39518,6 +39523,7 @@ public class ChatActivity extends BaseFragment implements
 
                     messageCell.setShowTopic(true);
                     messageCell.setMessageObject(message, groupedMessages, pinnedBottom, pinnedTop, firstInChat, lastInChatList);
+                    messageCell.roseBind(groupedMessages==null?roseIncoming:null);
                     messageCell.setSpoilersSuppressed(chatListView.getScrollState() != RecyclerView.SCROLL_STATE_IDLE);
                     messageCell.setHighlighted(highlightMessageId != Integer.MAX_VALUE && message.getId() == highlightMessageId);
                     if (messageCell.isHighlighted() && highlightMessageQuote != null) {

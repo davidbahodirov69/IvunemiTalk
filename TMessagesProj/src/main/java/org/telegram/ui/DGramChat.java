@@ -114,7 +114,7 @@ final class DGramChat {
         if(field==null || field.isEditingMessage() || field.isRecordingAudioVideo() || busy)return;
         int account=page.getCurrentAccount();
         long dialog=page.getDialogId();
-        String target=DGramLanguages.target(account,dialog,null);
+        String target=DGramLanguages.draftTarget(account,dialog);
         CharSequence value=field.getFieldText();
         if(!DGramSettingsActivity.localTranslation()){
             hint("Включите локальный перевод в настройках DGram");return;
@@ -129,7 +129,7 @@ final class DGramChat {
         final String original=value.toString();
         final int id=++ticket;
         busy=true;
-        hint("Определяю язык…");
+        hint("Определяю язык. Недостающие модели загрузятся по Wi-Fi.");
         LanguageIdentifier identifier=LanguageIdentification.getClient();
         identifier.identifyLanguage(original).addOnCompleteListener(detected->{
             identifier.close();
@@ -139,11 +139,11 @@ final class DGramChat {
                 busy=false;hint(source==null?"Язык не определён или недоступен":"Текст уже на выбранном языке");return;
             }
             Translator client=Translation.getClient(new TranslatorOptions.Builder().setSourceLanguage(source).setTargetLanguage(target).build());
-            client.downloadModelIfNeeded().onSuccessTask(v->client.translate(original)).addOnCompleteListener(result->{
+            client.downloadModelIfNeeded(new com.google.mlkit.common.model.DownloadConditions.Builder().requireWifi().build()).onSuccessTask(v->client.translate(original)).addOnCompleteListener(result->{
                 client.close();
                 if(ticket==id)busy=false;
                 if(!active(id) || page.getDialogId()!=dialog || !DGramSettingsActivity.localTranslation() ||
-                    !target.equals(DGramLanguages.target(account,dialog,null)) || !TextUtils.equals(original,field.getFieldText()))return;
+                    !target.equals(DGramLanguages.draftTarget(account,dialog)) || !TextUtils.equals(original,field.getFieldText()))return;
                 if(!result.isSuccessful() || TextUtils.isEmpty(result.getResult())){
                     hint("Не удалось перевести на устройстве");return;
                 }
