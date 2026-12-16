@@ -12,6 +12,14 @@ public final class DGramOriginalTest {
         }
         check(DGramOriginal.end(image,0)==2 && DGramOriginal.end(image,2)==3 &&
               DGramOriginal.end(image,3)==6 && DGramOriginal.end(image,6)==7);
+        boolean[] second={
+            DGramOriginal.matches("IMG_1.HEIC","image/heic"),
+            DGramOriginal.matches("IMG_2.HEIC","application/octet-stream"),
+            DGramOriginal.matches("book.DJVU","application/octet-stream"),
+            DGramOriginal.matches("screen.JPG","image/jpeg")
+        };
+        check(second[0] && second[1] && !second[2] && second[3]);
+        check(DGramOriginal.end(second,0)==2 && DGramOriginal.end(second,2)==3 && DGramOriginal.end(second,3)==4);
         check(!DGramOriginal.matches("scan.pdf","image/jpeg"));
         check(!DGramOriginal.matches("scan.jpg","application/pdf"));
         check(!DGramOriginal.matches("x.jpg.djvu","image/jpeg"));
