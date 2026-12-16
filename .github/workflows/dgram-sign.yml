@@ -143,6 +143,9 @@ jobs:
         run: |
           set +x
           set -euo pipefail
+          PIN=$(printf %s "$PIN" | tr -d '[:space:]:' | tr A-F a-f)
+          [[ "$PIN" =~ ^[0-9a-f]{64}$ ]]
+          export PIN
           bash signer.sh app.apk notes.txt
       - name: Confirm APK signature, alignment and hash
         if: needs.inspect.outputs.mode != 'check'

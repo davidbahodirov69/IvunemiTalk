@@ -53,18 +53,15 @@ jobs:
           openssl pkcs12 -in "$tmp/owner.p12" -passin env:PASS -nocerts -nodes 2>/dev/null |
             openssl dgst -sha256 -sign /dev/stdin -out "$tmp/proof" "$tmp/challenge" 2>/dev/null
           openssl dgst -sha256 -verify "$tmp/pub" -signature "$tmp/proof" "$tmp/challenge"
-      - name: Confirm repository variable matches the APK exactly
-        if: success() || failure()
+      - name: Match complete normalized repository fingerprint to verified APK and owner certificate
         env:
           PIN: ${{ vars.DGRAM_CERT_SHA256 }}
         run: |
           set +x
           set -euo pipefail
-          test -s fingerprint
-          if [[ -z "$PIN" ]]; then echo 'Missing variable'; exit 1; fi
-          if [[ "$PIN" == "$(cat fingerprint)" ]]; then echo 'Exact match'; exit 0; fi
-          normalized=$(printf %s "$PIN" | tr -d '[:space:]:' | tr A-F a-f)
-          if [[ "$normalized" == "$(cat fingerprint)" ]]; then echo 'Formatting mismatch only'; 
-          elif [[ "$PIN" =~ ^[0-9a-fA-F]{64}$ ]]; then echo 'Different fingerprint';
-          else echo 'Invalid variable format'; fi
-          exit 1
+          PIN=$(printf %s "$PIN" | tr -d '[:space:]:' | tr A-F a-f)
+          [[ "$PIN" =~ ^[0-9a-f]{64}$ ]]
+          export PIN
+          test "$PIN" = "$(cat fingerprint)"
+          grep -Fxq "Signer #1 certificate SHA-256 digest: $PIN" verification
+          echo 'Exact match'
