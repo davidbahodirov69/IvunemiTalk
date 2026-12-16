@@ -30,16 +30,9 @@ jobs:
           "$tools/apksigner" verify --verbose --print-certs original.apk > verification
           grep -Fxq 'Number of signers: 1' verification
           for v in 1 2 3; do grep -Eq "^Verified using v$v scheme .*: true$" verification; done
-      - name: Match configured certificate to APK signer
-        env:
-          pin: ${{ vars.DGRAM_CERT_SHA256 }}
-        run: |
-          set +x
-          set -euo pipefail
-          [[ "$pin" =~ ^[0-9a-f]{64}$ ]]
-          grep -Fxq "Signer #1 certificate SHA-256 digest: $pin" verification
-          printf %s "$pin" > fingerprint
-      - name: Unlock saved PKCS12 and verify private key against pinned signer with a random challenge
+          sed -n 's/^Signer #1 certificate SHA-256 digest: //p' verification > fingerprint
+          grep -Exq '[0-9a-f]{64}' fingerprint
+      - name: Unlock saved PKCS12 and verify private key against APK signer with a random challenge
         env:
           PASS: ${{ secrets.DGRAM_KEY_PASSWORD }}
           KEYSTORE: ${{ secrets.DGRAM_KEYSTORE_BASE64 }}
@@ -50,7 +43,7 @@ jobs:
           tmp=$(mktemp -d)
           trap 'rm -rf "$tmp"' EXIT
           test -n "$PASS" && test -n "$KEYSTORE" || exit 1
-          printf %s "$KEYSTORE" | base64 -d > "$tmp/owner.p12"
+          printf %s "$KEYSTORE" | base64 -d > "$tmp/owner.p12" || { echo "Invalid base64 format"; exit 1; }
           unset KEYSTORE
           keytool -exportcert -keystore "$tmp/owner.p12" -storepass:env PASS -alias dgram > "$tmp/cert.der" 2>/dev/null
           test "$(sha256sum "$tmp/cert.der" | cut -d' ' -f1)" = "$(cat fingerprint)"
@@ -60,3 +53,18 @@ jobs:
           openssl pkcs12 -in "$tmp/owner.p12" -passin env:PASS -nocerts -nodes 2>/dev/null |
             openssl dgst -sha256 -sign /dev/stdin -out "$tmp/proof" "$tmp/challenge" 2>/dev/null
           openssl dgst -sha256 -verify "$tmp/pub" -signature "$tmp/proof" "$tmp/challenge"
+      - name: Confirm repository variable matches the APK exactly
+        if: success() || failure()
+        env:
+          PIN: ${{ vars.DGRAM_CERT_SHA256 }}
+        run: |
+          set +x
+          set -euo pipefail
+          test -s fingerprint
+          if [[ -z "$PIN" ]]; then echo 'Missing variable'; exit 1; fi
+          if [[ "$PIN" == "$(cat fingerprint)" ]]; then echo 'Exact match'; exit 0; fi
+          normalized=$(printf %s "$PIN" | tr -d '[:space:]:' | tr A-F a-f)
+          if [[ "$normalized" == "$(cat fingerprint)" ]]; then echo 'Formatting mismatch only'; 
+          elif [[ "$PIN" =~ ^[0-9a-fA-F]{64}$ ]]; then echo 'Different fingerprint';
+          else echo 'Invalid variable format'; fi
+          exit 1
