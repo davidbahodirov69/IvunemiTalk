@@ -77,7 +77,7 @@ public class DGramSettingsActivity extends RosePage {
             .setPositiveButton("Восстановить",(d,w)->{DGramPalette.reset(); applyRose();})
             .setNegativeButton("Отмена",null).create()));
         LinearLayout media = card("Качество медиа");
-        row(media, "Фото без сжатия", "Как файл, когда это разрешено", originalPhotos(), () -> select(6));
+        row(media, "Фото без сжатия", "Оригинал по умолчанию. Другие клиенты могут показать файл. Сохраняются и метаданные фото.", originalPhotos(), () -> select(6));
         row(media, "Видеосообщения", "Разрешение, частота и битрейт", null, () -> select(4));
         row(media, "Голосовые", "Запись и шумоподавление", null, () -> select(5));
         row(media,"DGram Media","Разрешение, FPS и битрейт видео",null,()->presentFragment(new DGramMedia()));

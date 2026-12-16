@@ -9439,6 +9439,31 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     private final static int ERROR_TYPE_UNSUPPORTED = 1;
     private final static int ERROR_TYPE_FILE_TOO_LARGE = 2;
 
+    // Generate only the small companion JPEG. The uploaded path remains the unmodified source.
+    private static void dgramPreview(TLRPC.Document doc,File source){
+        if(!DGramOriginal.matches(source.getName(),doc.mime_type))return;
+        Bitmap preview=null;
+        try{
+            BitmapFactory.Options bounds=new BitmapFactory.Options();
+            bounds.inJustDecodeBounds=true;
+            BitmapFactory.decodeFile(source.getAbsolutePath(),bounds);
+            if(bounds.outWidth<=0 || bounds.outHeight<=0 || !DGramOriginal.matches(source.getName(),bounds.outMimeType))return;
+            preview=ImageLoader.loadBitmap(source.getAbsolutePath(),null,320,320,true);
+            if(preview==null)return;
+            boolean swap=(bounds.outWidth>bounds.outHeight)!=(preview.getWidth()>preview.getHeight());
+            TLRPC.TL_documentAttributeImageSize dimensions=new TLRPC.TL_documentAttributeImageSize();
+            dimensions.w=swap?bounds.outHeight:bounds.outWidth;
+            dimensions.h=swap?bounds.outWidth:bounds.outHeight;
+            doc.attributes.add(dimensions);
+            TLRPC.PhotoSize small=ImageLoader.scaleAndSaveImage(preview,320,320,82,false);
+            if(small!=null && small.size>0 && small.size<200000){
+                doc.thumbs.add(small);doc.flags|=1;
+            }
+        }catch(Exception unsupported){
+            // A missing platform codec must not prevent the original file from being sent.
+        }finally{if(preview!=null && !preview.isRecycled())preview.recycle();}
+    }
+
     private static int prepareSendingDocumentInternal(AccountInstance accountInstance, String path, String originalPath, Uri uri, String mime, long dialogId, MessageObject replyToMsg, MessageObject replyToTopMsg, TL_stories.StoryItem storyItem, ChatActivity.ReplyQuote quote, final ArrayList<TLRPC.MessageEntity> entities, final MessageObject editingMessageObject, long[] groupId, boolean isGroupFinal, CharSequence caption, boolean notify, int scheduleDate, int scheduleRepeatPeriod, Integer[] docType, boolean forceDocument, SendMessageChatArguments sendMessageChatArguments, long effectId, boolean invertMedia, long payStars, long monoForumPeerId, MessageSuggestionParams suggestionParams, PollSendParams pollSendParams, int pollIndex) {
         final long forcedPollGroupId = pollSendParams != null ? pollSendParams.groupId : 0;
 
@@ -9496,7 +9521,8 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 ext = path.substring(idx + 1);
             }
         }
-        String extL = ext.toLowerCase();
+        String extL = ext.toLowerCase(java.util.Locale.ROOT);
+        final String originalMime=DGramOriginal.mime(name);
         String permormer = null;
         String title = null;
         boolean isVoice = false;
@@ -9574,7 +9600,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         final boolean forceDisableCheckSentMedia = pollSendParams != null;
         TLRPC.TL_document document = null;
         String parentObject = null;
-        if (!sendNew && !isEncrypted && !forceDisableCheckSentMedia) {
+        if (originalMime==null && !sendNew && !isEncrypted && !forceDisableCheckSentMedia) {
             Object[] sentData = accountInstance.getMessagesStorage().getSentFile(originalPath, !isEncrypted ? MessagesStorage.SENT_FILE_TYPE_AUDIO : MessagesStorage.SENT_FILE_TYPE_AUDIO_ENCRYPTED);
             if (sentData != null && sentData[0] instanceof TLRPC.TL_document) {
                 document = (TLRPC.TL_document) sentData[0];
@@ -9633,6 +9659,10 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 }
             } else {
                 document.mime_type = "application/octet-stream";
+            }
+            if(originalMime!=null && attributeAudio==null){
+                document.mime_type=originalMime;
+                if(!isEncrypted && pollSendParams==null)dgramPreview(document,f);
             }
             if (!forceDocument && document.mime_type.equals("image/gif") && (editingMessageObject == null || editingMessageObject.getGroupIdForUse() == 0)) {
                 try {
@@ -9712,6 +9742,8 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             if (document.mime_type != null && document.mime_type.toLowerCase().startsWith("image/webp")) {
                 docType[0] = -1;
                 isSticker = true;
+            } else if (MessageObject.dgramImage(document)) {
+                docType[0]=3;
             } else if (document.mime_type != null && (document.mime_type.toLowerCase().startsWith("image/") || document.mime_type.toLowerCase().startsWith("video/mp4")) || MessageObject.canPreviewDocument(document)) {
                 docType[0] = 1;
             } else if (attributeAudio != null) {
@@ -11569,7 +11601,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                         boolean isDocument = false;
                         if (inputContent != null && info.uri != null) {
                             ClipDescription description = inputContent.getDescription();
-                            if (description.hasMimeType("image/png")) {
+                            if (!forceDocument && description.hasMimeType("image/png")) {
                                 InputStream inputStream = null;
                                 FileOutputStream stream = null;
                                 try {

@@ -1343,6 +1343,29 @@ public class MessageObject {
         public LongSparseArray<GroupedMessagePosition> positionsArray = new LongSparseArray<>();
         public MessageObject captionMessage;
         public boolean isDocuments;
+        // Only the UI splits mixed legacy albums. Keep grouped_id, order and source messages unchanged.
+        private HashMap<MessageObject,GroupedMessages> dgramParts;
+        public GroupedMessages dgramDisplayGroup(MessageObject m){
+            return dgramParts==null?this:dgramParts.get(m);
+        }
+        private void splitOriginals(){
+            dgramParts=null;
+            boolean[] flags=new boolean[messages.size()];
+            for(int i=0;i<flags.length;i++)flags[i]=messages.get(i).isDGramOriginal();
+            if(flags.length<2 || DGramOriginal.end(flags,0)==flags.length)return;
+            dgramParts=new HashMap<>();
+            for(int i=0;i<flags.length;){
+                int end=DGramOriginal.end(flags,i);
+                if(end-i>1){
+                    GroupedMessages part=new GroupedMessages();
+                    part.groupId=groupId;part.reversed=reversed;
+                    part.messages.addAll(messages.subList(i,end));
+                    part.calculate();
+                    for(MessageObject m:part.messages)dgramParts.put(m,part);
+                }
+                i=end;
+            }
+        }
         public boolean captionAbove;
 
         public int cachedWidthForCaption = -1;
@@ -1394,6 +1417,8 @@ public class MessageObject {
         public boolean reversed;
 
         public void calculate() {
+            isDocuments=false;
+            splitOriginals();
             posArray.clear();
             positions.clear();
             positionsArray.clear();
@@ -1434,7 +1459,7 @@ public class MessageObject {
                                     messageObject.messageOwner.from_id instanceof TLRPC.TL_peerUser && (messageObject.messageOwner.peer_id.channel_id != 0 || messageObject.messageOwner.peer_id.chat_id != 0 ||
                                             getMedia(messageObject.messageOwner) instanceof TLRPC.TL_messageMediaGame || getMedia(messageObject.messageOwner) instanceof TLRPC.TL_messageMediaInvoice)
                     );
-                    if (messageObject.isMusic() || messageObject.isDocument()) {
+                    if (dgramParts!=null || messageObject.isMusic() || messageObject.dgramDocumentRow()) {
                         isDocuments = true;
                     }
                 }
@@ -1444,7 +1469,13 @@ public class MessageObject {
                 TLRPC.PhotoSize photoSize = FileLoader.getClosestPhotoSizeWithSize(messageObject.photoThumbs, AndroidUtilities.getPhotoSize());
                 GroupedMessagePosition position = new GroupedMessagePosition();
                 position.last = (reversed ? a == 0 : a == count - 1);
-                position.aspectRatio = photoSize == null ? 1.0f : photoSize.w / (float) photoSize.h;
+                position.aspectRatio = photoSize == null || photoSize.h<=0 ? 1.0f : photoSize.w / (float) photoSize.h;
+                if(messageObject.isDGramOriginal()){
+                    if(photoSize!=null)position.aspectRatio=DGramOriginal.aspect(photoSize.w,photoSize.h);
+                    for(TLRPC.DocumentAttribute size:messageObject.getDocumentFast().attributes)
+                        if(size instanceof TLRPC.TL_documentAttributeImageSize && size.w>0 && size.h>0)
+                            position.aspectRatio=DGramOriginal.aspect(size.w,size.h);
+                }
 
                 if (position.aspectRatio > 1.2f) {
                     proportions.append("w");
@@ -6878,7 +6909,22 @@ public class MessageObject {
         return false;
     }
 
+    private boolean dgramOriginal;
+    public boolean isDGramOriginal(){
+        return type==TYPE_FILE && dgramOriginal && getDocumentFast()!=null;
+    }
+    public int dgramDisplayType(){return isDGramOriginal()?TYPE_PHOTO:type;}
+    public boolean dgramDocumentRow(){return !isDGramOriginal() && isDocument();}
+    public static boolean dgramImage(TLRPC.Document doc){
+        if(doc==null || !DGramOriginal.matches(FileLoader.getDocumentFileName(doc),doc.mime_type))return false;
+        for(TLRPC.DocumentAttribute a:doc.attributes){
+            if(a instanceof TLRPC.TL_documentAttributeSticker || a instanceof TLRPC.TL_documentAttributeAnimated ||
+                a instanceof TLRPC.TL_documentAttributeAudio || a instanceof TLRPC.TL_documentAttributeVideo)return false;
+        }
+        return true;
+    }
     public void setType() {
+        dgramOriginal=false;
         int oldType = type;
         type = 1000;
         isRoundVideoCached = 0;
@@ -6968,6 +7014,9 @@ public class MessageObject {
                 } else {
                     type = TYPE_FILE;
                 }
+                if(type==TYPE_FILE && messageOwner.media instanceof TLRPC.TL_messageMediaDocument &&
+                    messageOwner.media.ttl_seconds==0 && !messageOwner.media.spoiler && !DialogObject.isEncryptedDialog(getDialogId()))
+                    dgramOriginal=dgramImage(document);
             } else if (getMedia(messageOwner) instanceof TLRPC.TL_messageMediaGame) {
                 type = TYPE_TEXT;
             } else if (getMedia(messageOwner) instanceof TLRPC.TL_messageMediaInvoice) {
@@ -7142,7 +7191,7 @@ public class MessageObject {
     }
 
     public boolean canPreviewDocument() {
-        return canPreviewDocument(getDocument());
+        return isDGramOriginal() || canPreviewDocument(getDocument());
     }
 
     public static boolean isAnimatedStickerDocument(TLRPC.Document document) {

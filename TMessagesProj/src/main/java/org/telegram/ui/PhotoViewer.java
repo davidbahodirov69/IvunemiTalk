@@ -14365,6 +14365,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 imagesByIds[message.getDialogId() == currentDialogId ? 0 : 1].put(message.getId(), message);
             }
             MessageObject openingObject = imagesArr.get(index);
+            if(openingObject.isDGramOriginal()){
+                sharedMediaType=MediaDataController.MEDIA_FILE;
+                allMediaItem.setText(getString("ShowAllFiles", R.string.ShowAllFiles));
+            }
             menuItem.setSubItemShown(gallery_menu_create_sticker, !noforwards && openingObject.isPhoto());
             if (!openingObject.scheduled && !openingObject.isQuickReply() && !openingObject.isSponsored() && (parentChatActivity == null || !parentChatActivity.isThreadChat())) {
                 opennedFromMedia = parentChatActivity == null;
@@ -16995,10 +16999,14 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
 
                         boolean autoDownload = (DownloadController.getInstance(currentAccount).getAutodownloadMask() & DownloadController.AUTODOWNLOAD_TYPE_DOCUMENT) != 0;
                         boolean needFullImage = autoDownload || currentIndex == index || FileLoader.getInstance(currentAccount).getPathToAttach(document).exists();
-                        ImageLocation imageThumbLocation = placeHolder == null ? ImageLocation.getForDocument(FileLoader.getClosestPhotoSizeWithSize(messageObject.photoThumbs, 100), document) : null;
+                        TLRPC.PhotoSize docPreview=FileLoader.getClosestPhotoSizeWithSize(messageObject.photoThumbs,320);
+                        ImageLocation imageThumbLocation = placeHolder==null && docPreview!=null?ImageLocation.getForDocument(docPreview,document):null;
                         BitmapDrawable thumbPlaceHolder = placeHolder != null ? new BitmapDrawable(placeHolder.bitmap) : null;
-                        ImageLocation imageLocation = needFullImage ? ImageLocation.getForDocument(document) : null;
-                        imageReceiver.setImage(imageLocation, String.format(Locale.US, "%d_%d", size, size), imageThumbLocation, "b", thumbPlaceHolder, document.size, null, messageObject, 0);
+                        boolean localOriginal=messageObject.isDGramOriginal() && messageObject.attachPathExists && !TextUtils.isEmpty(messageObject.messageOwner.attachPath);
+                        if(localOriginal)needFullImage=true;
+                        ImageLocation imageLocation = localOriginal?ImageLocation.getForPath(messageObject.messageOwner.attachPath):
+                            needFullImage ? ImageLocation.getForDocument(document) : null;
+                        imageReceiver.setImage(imageLocation, String.format(Locale.US, "%d_%d", size, size), imageThumbLocation, messageObject.isDGramOriginal()?"320_320":"b", thumbPlaceHolder, document.size, null, messageObject, 0);
                         imageReceiver.setMark(needFullImage ? null : MARK_DEFERRED_IMAGE_LOADING);
                     } else {
                         OtherDocumentPlaceholderDrawable drawable = new OtherDocumentPlaceholderDrawable(parentActivity, containerView, messageObject);

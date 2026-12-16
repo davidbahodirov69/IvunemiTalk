@@ -5384,7 +5384,7 @@ public class ChatActivity extends BaseFragment implements
                 if (child instanceof ChatMessageCell) {
                     ChatMessageCell chatMessageCell = (ChatMessageCell) child;
                     MessageObject object = chatMessageCell.getMessageObject();
-                    if (object.isMusic() || object.isDocument()) {
+                    if (object.isMusic() || object.dgramDocumentRow()) {
                         return;
                     }
                     MessageObject.GroupedMessages groupedMessages = chatMessageCell.getCurrentMessagesGroup();
@@ -13153,6 +13153,7 @@ public class ChatActivity extends BaseFragment implements
         MessageObject.GroupedMessages groupedMessages = null;
         if (message.getGroupId() != 0) {
             groupedMessages = groupedMessagesMap.get(message.getGroupId());
+            if(groupedMessages!=null)groupedMessages=groupedMessages.dgramDisplayGroup(message);
             if (groupedMessages != null && (groupedMessages.messages.size() <= 1 || groupedMessages.getPosition(message) == null)) {
                 groupedMessages = null;
             }
@@ -38519,7 +38520,13 @@ public class ChatActivity extends BaseFragment implements
             MediaController.getInstance().cleanupPlayer(true, true, false, playingObject.equals(message));
         }
         boolean opened;
-        if (chatMode == MODE_SCHEDULED && (message.isVideo() || message.type == MessageObject.TYPE_PHOTO)) {
+        MessageObject.GroupedMessages originals=message.isDGramOriginal()?getValidGroupedMessage(message):null;
+        if(originals!=null && originals.messages.contains(message)){
+            PhotoViewer.getInstance().setParentChatActivity(ChatActivity.this);
+            ArrayList<MessageObject> album=new ArrayList<>(originals.messages);
+            if(originals.reversed)java.util.Collections.reverse(album);
+            opened=PhotoViewer.getInstance().openPhoto(album,album.indexOf(message),dialog_id,0,getTopicId(),photoViewerProvider);
+        }else if (chatMode == MODE_SCHEDULED && (message.isVideo() || message.type == MessageObject.TYPE_PHOTO)) {
             PhotoViewer.getInstance().setParentChatActivity(ChatActivity.this);
             ArrayList<MessageObject> arrayList = new ArrayList<>();
             for (int a = 0, N = messages.size(); a < N; a++) {
@@ -43334,7 +43341,7 @@ public class ChatActivity extends BaseFragment implements
                 StickersAlert alert = new StickersAlert(getParentActivity(), ChatActivity.this, message.getInputStickerSet(), null, bottomChannelButtonsLayout.getVisibility() != View.VISIBLE && (currentChat == null || ChatObject.canSendStickers(currentChat)) ? chatActivityEnterView : null, themeDelegate, false);
                 alert.setCalcMandatoryInsets(isKeyboardVisible());
                 showDialog(alert);
-            } else if (message.isVideo() || message.type == MessageObject.TYPE_PHOTO || message.type == MessageObject.TYPE_TEXT && !message.isWebpageDocument() || message.isGif()) {
+            } else if (message.isVideo() || message.dgramDisplayType() == MessageObject.TYPE_PHOTO || message.type == MessageObject.TYPE_TEXT && !message.isWebpageDocument() || message.isGif()) {
                 if (message.isSponsored()) {
                     if (message.isGif() || message.isPhoto()) {
                         logSponsoredClicked(message, true, false);
