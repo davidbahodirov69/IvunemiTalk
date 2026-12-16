@@ -1,0 +1,62 @@
+name: Archive verified 74109 in private Releases
+on:
+  push:
+    branches: [dgram/black-rose]
+    paths: [.github/workflows/dgram-archive-74109.yml]
+permissions:
+  actions: read
+  contents: write
+concurrency: private-release-74109
+jobs:
+  archive:
+    if: github.repository == 'davidbahodirov69/DGram' && github.event.repository.private && github.actor == github.repository_owner && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Retrieve only the pinned signed APK and verify content and signature
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO" | jq -e '.private == true'
+          gh api "repos/$GH_REPO/actions/artifacts/17036387123/zip" > signed.zip
+          echo '86fcfcdf11b1a53f172220e655342bd3c4449209ba7b97602306f5f18e977487  signed.zip' | sha256sum -c -
+          unzip -p signed.zip 74109.apk > 74109.apk
+          echo '23d1078a941c109112cb94682148aef85c10fe2b0edbc4e993a4e138afa2181c  74109.apk' > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose 74109.apk
+      - name: Stage only APK, checksum and Russian notes against original source commit
+        run: |
+          set -euo pipefail
+          cat > CHANGELOG.md <<'NOTES'
+          # DGram 74109 · ARM64
+          
+          Android · 13.4.4 · uz.davidbahodirov.dgram · versionCode 74109
+          
+          ## Изменения
+          - Оригиналы JPG, JPEG, PNG, HEIC и HEIF по умолчанию отправляются без сжатия в обычных чатах. Для DGram добавлены миниатюры, альбомы, отделение PDF и DJVU от соседних фотографий и полноэкранный просмотр. Другие клиенты Telegram могут показать файлы как документы.
+          - Black Rose, настройка нижней панели, палитры и градиенты Studio, экономичный режим эффектов и быстрые ответы.
+          - DGram Translate с локальными языковыми пакетами, настройками чатов и переводом черновика перед ручной отправкой.
+          - DGram Vault с локальными папками, кодом приложения, биометрией и автоблокировкой.
+          - Параметры видеосообщений, видео и шумоподавления голосовых. Перемотка музыки на 15 секунд.
+          - Отдельный пакет и постоянная подпись владельца. Предыдущая тестовая установка остаётся отдельно.
+          
+          ## Проверки и ограничения
+          Подпись v1/v2/v3 и SHA-256 проверены. Приёмка на POCO X7 Pro ещё требуется. Фактическое качество записи зависит от устройства. Узбекская модель пока не подключена. Passkey и сетевая проверка обновлений отключены. Vault скрывает чаты в этом клиенте. Оригиналы фотографий могут содержать геометки.
+          
+          SHA-256 файла 74109.apk
+          
+          `23d1078a941c109112cb94682148aef85c10fe2b0edbc4e993a4e138afa2181c`
+          NOTES
+          gh release create dgram-74109 --draft --target c70e7aeb06630add3b811841240daba1e2b1612d --title 'DGram 74109 · ARM64' --notes-file CHANGELOG.md 74109.apk SHA256SUMS CHANGELOG.md
+      - name: Verify staged files and finish inside private repository
+        run: |
+          set -euo pipefail
+          gh release view dgram-74109 --json assets,isDraft,targetCommitish | jq -e '.isDraft and .targetCommitish == "c70e7aeb06630add3b811841240daba1e2b1612d" and ([.assets[].name] | sort) == ["74109.apk","CHANGELOG.md","SHA256SUMS"]'
+          gh release download dgram-74109 --dir check --pattern '*'
+          for f in 74109.apk SHA256SUMS CHANGELOG.md; do cmp "$f" "check/$f"; done
+          gh api "repos/$GH_REPO" | jq -e '.private == true'
+          gh release edit dgram-74109 --draft=false
+          gh api "repos/$GH_REPO/git/ref/tags/dgram-74109" | jq -e '.object.sha == "c70e7aeb06630add3b811841240daba1e2b1612d"'
+          (cd check && sha256sum -c SHA256SUMS)
