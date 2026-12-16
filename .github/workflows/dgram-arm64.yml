@@ -1,0 +1,92 @@
+name: DGram ARM64 release validation
+on:
+  push:
+    branches: [dgram/black-rose]
+    paths: [.github/workflows/dgram-arm64.yml]
+permissions:
+  contents: read
+concurrency:
+  group: dgram-release-arm64
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 125
+    steps:
+      - name: Reserve disk for Android native libraries
+        if: runner.environment == 'github-hosted'
+        shell: bash
+        run: |
+          df -h .
+          sudo rm -rf -- /usr/share/dotnet /usr/local/lib/ghcup /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/local/share/powershell /usr/local/lib/android/sdk/emulator /usr/local/lib/android/sdk/system-images
+          sudo find /usr/local/lib/android/sdk/ndk -mindepth 1 -maxdepth 1 -type d ! -name '27.2.12479018' -exec rm -rf -- {} +
+          df -h .
+      - name: Provide extra memory for dex merging
+        if: runner.environment == 'github-hosted'
+        run: |
+          sudo fallocate -l 6G /var/tmp/dgram-swap
+          sudo chmod 600 /var/tmp/dgram-swap
+          sudo mkswap /var/tmp/dgram-swap
+          sudo swapon /var/tmp/dgram-swap || sudo unlink /var/tmp/dgram-swap
+          free -h
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 1
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '17'
+          distribution: temurin
+          cache: gradle
+      - name: Test settings, privacy guards and icon source
+        run: |
+          bash Tools/DGram/verify-release.sh
+          java -Djava.awt.headless=true Tools/DGram/DGramIcons.java
+      - name: Compile release and verify generated flags before native build
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash gradlew -PdgramArm64 -PdgramVersion=7409 '-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=768m -XX:+UseParallelGC -Dfile.encoding=UTF-8' --build-cache --max-workers=2 :TMessagesProj:compileReleaseJavaWithJavac :TMessagesProj_App:processAfatReleaseMainManifest --console=plain
+          config=$(find TMessagesProj/build/generated -path '*/release/org/telegram/messenger/BuildConfig.java' -print -quit)
+          test -s "$config"
+          grep -Fq 'DEBUG_PRIVATE_VERSION = false;' "$config"
+          grep -Fq 'DEBUG_VERSION = false;' "$config"
+      - name: Assemble unsigned ARM64 release
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash gradlew -PdgramArm64 -PdgramVersion=7409 '-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=768m -XX:+UseParallelGC -Dfile.encoding=UTF-8' --build-cache --max-workers=1 :TMessagesProj_App:assembleAfatRelease --console=plain
+      - name: Check APK contents, package, ABI, alignment and digest
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          mapfile -d '' files < <(find TMessagesProj_App/build/outputs/apk -type f -name '*.apk' -print0)
+          test "${#files[@]}" -eq 1
+          mkdir candidate
+          "$tools/zipalign" -P 16 -f 4 "${files[0]}" candidate/app.apk
+          cd candidate
+          "$tools/zipalign" -c -P 16 4 app.apk
+          "$tools/aapt" dump badging app.apk > "$RUNNER_TEMP/app.info"
+          grep -F "package: name='uz.davidbahodirov.dgram'" "$RUNNER_TEMP/app.info"
+          grep -E "^native-code: 'arm64-v8a'[[:space:]]*$" "$RUNNER_TEMP/app.info"
+          grep -F "application-label:'DGram'" "$RUNNER_TEMP/app.info"
+          if grep -q '^application-debuggable' "$RUNNER_TEMP/app.info"; then exit 1; fi
+          if "$tools/apksigner" verify app.apk >/dev/null 2>&1; then exit 1; fi
+          unzip -tq app.apk
+          unzip -Z1 app.apk | grep -E '^lib/arm64-v8a/libtmessages[^/]*\.so$'
+          unzip -p app.apk assets/dgram.attheme | grep -F 'chat_outBubble=#ffF5B8D0'
+          printf '%s\n' 'DGram Black Rose · Translate, Vault, Studio, Media, навигация и оформление.' > notes.txt
+          sha256sum app.apk | tee SHA256SUMS
+          sha256sum -c SHA256SUMS
+          stat -c 'APK bytes %s' app.apk
+          echo 'Unsigned ARM64 candidate. Owner signing and device tests are pending.' >> "$GITHUB_STEP_SUMMARY"
+          cat SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-dgram
+          path: candidate/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
