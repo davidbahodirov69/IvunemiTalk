@@ -1,38 +1,19 @@
-name: DGram owner key initialization
+name: Reserve DGram owner key once
 on:
-  push:
-    tags: [dgram-key-init]
-permissions: {}
-concurrency: dgram-owner-init
+  workflow_call:
+permissions:
+  contents: write
 jobs:
-  create:
-    if: github.run_attempt == 1 && vars.DGRAM_CERT_SHA256 == '' && github.actor == github.repository_owner
-    environment: dgram-signing
+  reserve:
+    if: github.repository == 'davidbahodirov69/DGram' && github.event.repository.private && github.event_name == 'push' && github.actor == github.repository_owner && github.ref == 'refs/heads/dgram/black-rose' && github.run_attempt == 1
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 2
     steps:
-      - name: Generate only an encrypted owner backup
-        shell: bash
+      - name: Reserve one permanent marker before generation, never update or remove it
         env:
-          PASS: ${{ secrets.DGRAM_KEY_PASSWORD }}
-          EXISTING: ${{ secrets.DGRAM_KEYSTORE_BASE64 }}
-          PIN: ${{ vars.DGRAM_CERT_SHA256 }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          umask 077
-          test -z "$PIN" && test -z "$EXISTING" || exit 1
-          test "${#PASS}" -ge 32
-          mkdir backup
-          keytool -genkeypair -storetype PKCS12 -keystore "$RUNNER_TEMP/owner.p12" \
-            -alias dgram -keyalg RSA -keysize 4096 -validity 18250 -sigalg SHA256withRSA \
-            -dname "CN=DGram" -storepass:env PASS -keypass:env PASS -noprompt
-          keytool -exportcert -alias dgram -keystore "$RUNNER_TEMP/owner.p12" -storepass:env PASS \
-            | sha256sum | cut -d' ' -f1 > backup/certificate.sha256
-          base64 -w0 "$RUNNER_TEMP/owner.p12" > backup/encrypted.p12.base64
-          rm -f "$RUNNER_TEMP/owner.p12"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: owner-encrypted-backup
-          path: backup/
-          if-no-files-found: error
-          retention-days: 3
+          repo="repos/$GITHUB_REPOSITORY"
+          test "$(gh api "$repo/contents/Tools/DGram/signing-request.txt?ref=$GITHUB_SHA" --jq .content | base64 -d)" = CREATE-AND-SIGN-74109
+          gh api --method POST "$repo/git/refs" -f ref=refs/tags/dgram-key-init -f sha="$GITHUB_SHA" --silent

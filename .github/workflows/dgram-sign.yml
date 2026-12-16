@@ -1,37 +1,165 @@
-name: Sign approved DGram release
+name: DGram private owner signing
 on:
-  workflow_call:
-    inputs:
-      previous_version_code:
-        required: true
-        type: number
-permissions:
-  contents: read
+  push:
+    branches: [dgram/black-rose]
+    paths: [Tools/DGram/signing-request.txt]
+permissions: {}
+concurrency:
+  group: dgram-owner-signing
+  cancel-in-progress: false
 jobs:
-  sign:
-    if: github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner
-    environment: dgram-signing
+  inspect:
+    if: github.repository == 'davidbahodirov69/DGram' && github.event.repository.private && github.actor == github.repository_owner && github.run_attempt == 1
+    permissions:
+      actions: read
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.request.outputs.mode }}
+    steps:
+      - id: request
+        name: Verify private artifact access and select operation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HAS_PASSWORD: ${{ secrets.DGRAM_KEY_PASSWORD != '' }}
+          HAS_KEY: ${{ secrets.DGRAM_KEYSTORE_BASE64 != '' }}
+          HAS_PIN: ${{ vars.DGRAM_CERT_SHA256 != '' }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          request=$(gh api "$repo/contents/Tools/DGram/signing-request.txt?ref=$GITHUB_SHA" --jq .content | base64 -d)
+          gh api "$repo/actions/artifacts/17035475349" | jq -e '
+            .expired == false and .name=="unsigned-dgram" and .workflow_run.id==49861764296 and
+            .workflow_run.head_sha=="c70e7aeb06630add3b811841240daba1e2b1612d" and
+            .digest=="sha256:8b676a6b0109aeb16b1ce6388107d7aabc0cb96f6209330621d2d05ad5351f62"' >/dev/null
+          echo "Verified original 74109 artifact metadata"
+          marker=$(gh api "$repo/git/matching-refs/tags/dgram-key-init" --jq '[.[]|select(.ref=="refs/tags/dgram-key-init")]|length')
+          if [[ "$HAS_PASSWORD" == true ]]; then echo "Password configured"; else echo "Missing DGRAM_KEY_PASSWORD"; fi
+          if [[ "$HAS_KEY" == true ]]; then echo "Key configured"; else echo "Missing DGRAM_KEYSTORE_BASE64"; fi
+          if [[ "$HAS_PIN" == true ]]; then echo "Certificate pin configured"; else echo "Missing DGRAM_CERT_SHA256"; fi
+          echo "Initialization markers: $marker"
+          case "$request" in
+            CHECK) echo "mode=check" >> "$GITHUB_OUTPUT" ;;
+            CREATE-AND-SIGN-74109)
+              [[ "$marker" == 0 && "$HAS_PASSWORD" == true && "$HAS_KEY" == false && "$HAS_PIN" == false ]]
+              echo "mode=init" >> "$GITHUB_OUTPUT" ;;
+            SIGN-74109)
+              [[ "$HAS_PASSWORD" == true && "$HAS_KEY" == true && "$HAS_PIN" == true ]]
+              echo "mode=sign" >> "$GITHUB_OUTPUT" ;;
+            *) exit 1 ;;
+          esac
+      - name: Check owner password format before reserving the key
+        if: steps.request.outputs.mode == 'init'
+        env:
+          PASS: ${{ secrets.DGRAM_KEY_PASSWORD }}
+        run: |
+          set +x
+          if [[ ! "$PASS" =~ ^[[:graph:]]{32,128}$ ]]; then echo "Use 32-128 printable ASCII characters without whitespace"; exit 1; fi
+  reserve:
+    needs: inspect
+    if: needs.inspect.outputs.mode == 'init'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/dgram-key.yml
+  package:
+    needs: [inspect, reserve]
+    if: >-
+      ${{ !cancelled() && needs.inspect.result == 'success' &&
+      ((needs.inspect.outputs.mode == 'init' && needs.reserve.result == 'success') ||
+      (needs.inspect.outputs.mode != 'init' && needs.reserve.result == 'skipped')) }}
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          sparse-checkout: Tools/DGram
-      - uses: actions/download-artifact@v4
-        with:
-          name: unsigned-dgram
-          path: input
-      - name: Require the owner certificate, sign APK and authenticate the feed
+      - name: Retrieve the exact APK and reviewed signer without running repository build code
         env:
-          PIN: ${{ vars.DGRAM_CERT_SHA256 }}
-          PREVIOUS: ${{ inputs.previous_version_code }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          gh api "$repo/actions/artifacts/17035475349/zip" > original.zip
+          echo '8b676a6b0109aeb16b1ce6388107d7aabc0cb96f6209330621d2d05ad5351f62  original.zip' | sha256sum -c -
+          unzip -p original.zip app.apk > app.apk
+          echo '96b3d61b30a072956f6c4f52eba7bae2a7a31a02e9d293b63c5626247da17f08  app.apk' | sha256sum -c -
+          test "$(stat -c%s app.apk)" = 52973211
+          gh api "$repo/contents/Tools/DGram/sign.sh?ref=c70e7aeb06630add3b811841240daba1e2b1612d" --jq .content | base64 -d > signer.sh
+          test "$(git hash-object signer.sh)" = 41b781aafcdeb4db8d49da50091cff2fa475c6f8
+          bash -n signer.sh
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/zipalign" -c -P 16 4 app.apk
+          "$tools/aapt" dump badging app.apk > manifest
+          grep -Fq "package: name='uz.davidbahodirov.dgram' versionCode='74109'" manifest
+          grep -Eq "^native-code: 'arm64-v8a'[[:space:]]*$" manifest
+          if grep -q '^application-debuggable' manifest || "$tools/apksigner" verify app.apk >/dev/null 2>&1; then exit 1; fi
+          echo 'Unsigned ARM64 74109 and pinned signing script verified'
+          printf '%s\n' 'DGram 74109 · Оригиналы фото, миниатюры и альбомы.' > notes.txt
+      - name: Generate one password-encrypted private PKCS12 and verify its recovery
+        if: needs.inspect.outputs.mode == 'init'
+        env:
+          PASS: ${{ secrets.DGRAM_KEY_PASSWORD }}
+        run: |
+          set +x
+          set -euo pipefail
+          umask 077
+          mkdir backup
+          tmp=$(mktemp -d)
+          trap 'rm -f "$tmp/owner.p12" "$tmp/recovered.p12"' EXIT
+          keytool -genkeypair -storetype PKCS12 -keystore "$tmp/owner.p12" -alias dgram -keyalg RSA -keysize 4096 -validity 18250 -sigalg SHA256withRSA -dname 'CN=DGram' -storepass:env PASS -keypass:env PASS -noprompt
+          base64 -w0 "$tmp/owner.p12" > backup/encrypted.p12.base64
+          test "$(stat -c%s backup/encrypted.p12.base64)" -lt 49152
+          base64 -d backup/encrypted.p12.base64 > "$tmp/recovered.p12"
+          cmp "$tmp/owner.p12" "$tmp/recovered.p12"
+          keytool -exportcert -keystore "$tmp/recovered.p12" -storepass:env PASS -alias dgram | sha256sum | cut -d' ' -f1 > backup/certificate.sha256
+          grep -Eq '^[a-f0-9]{64}$' backup/certificate.sha256
+      - name: Store encrypted backup for owner before any signing
+        if: needs.inspect.outputs.mode == 'init'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: owner-encrypted-backup
+          path: backup/
+          retention-days: 3
+          if-no-files-found: error
+      - name: Sign from the verified encrypted backup
+        if: needs.inspect.outputs.mode == 'init'
+        env:
+          PASS: ${{ secrets.DGRAM_KEY_PASSWORD }}
+        run: |
+          set +x
+          set -euo pipefail
+          KEYSTORE=$(cat backup/encrypted.p12.base64)
+          PIN=$(cat backup/certificate.sha256)
+          export KEYSTORE PIN PREVIOUS=74099
+          bash signer.sh app.apk notes.txt
+      - name: Sign with the existing owner key and pinned certificate
+        if: needs.inspect.outputs.mode == 'sign'
+        env:
           PASS: ${{ secrets.DGRAM_KEY_PASSWORD }}
           KEYSTORE: ${{ secrets.DGRAM_KEYSTORE_BASE64 }}
-        run: bash Tools/DGram/sign.sh input/app.apk input/notes.txt
-      - uses: actions/upload-artifact@v4
+          PIN: ${{ vars.DGRAM_CERT_SHA256 }}
+          PREVIOUS: '74099'
+        run: |
+          set +x
+          set -euo pipefail
+          bash signer.sh app.apk notes.txt
+      - name: Confirm APK signature, alignment and hash
+        if: needs.inspect.outputs.mode != 'check'
+        run: |
+          set -euo pipefail
+          cd distribution
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/apksigner" verify --verbose 74109.apk
+          "$tools/zipalign" -c -P 16 4 74109.apk
+          sha256sum -c SHA256SUMS
+          cat SHA256SUMS
+      - name: Save signed APK privately
+        if: needs.inspect.outputs.mode != 'check'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: dgram-distribution
+          name: DGram-74109-arm64-signed
           path: distribution/
+          compression-level: 0
           if-no-files-found: error
           retention-days: 7
