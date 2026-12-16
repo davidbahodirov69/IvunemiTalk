@@ -1,0 +1,47 @@
+name: Rename private 74109 release asset in place
+on:
+  push:
+    branches: [dgram/black-rose]
+    paths: [.github/workflows/dgram-rename-74109.yml]
+permissions:
+  contents: write
+jobs:
+  rename:
+    if: github.repository == 'davidbahodirov69/DGram' && github.event.repository.private && github.actor == github.repository_owner && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Verify release and prepare matching metadata
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO" | jq -e '.private == true'
+          gh api "repos/$GH_REPO/releases/tags/dgram-74109" > rel.json
+          jq -e '.id == 485328893 and (.immutable != true) and (.assets | length == 3) and (.assets[] | select(.id == 892030506) | .name == "74109.apk" and .digest == "sha256:23d1078a941c109112cb94682148aef85c10fe2b0edbc4e993a4e138afa2181c")' rel.json
+          gh release download dgram-74109 --pattern '*' --dir old
+          cd old
+          echo '23d1078a941c109112cb94682148aef85c10fe2b0edbc4e993a4e138afa2181c  74109.apk' | sha256sum -c -
+          echo 'f39288f252950e2e24ede109e69d39d6a7fecedfc29669a9de0911f06ed46ffc  CHANGELOG.md' | sha256sum -c -
+          echo '952429d2d47244f8f46c98aaadd7b0717522fd6ba3f9d03b5ca470993ade434f  SHA256SUMS' | sha256sum -c -
+          cd ..
+          sed 's/74109[.]apk/DGram.apk/g' old/CHANGELOG.md > CHANGELOG.md
+          sed 's/74109[.]apk/DGram.apk/g' old/SHA256SUMS > SHA256SUMS
+          jq -j '.body' rel.json | sed 's/74109[.]apk/DGram.apk/g' > notes.md
+          grep -q DGram.apk notes.md
+      - name: Rename existing asset and refresh checksum and notes
+        run: |
+          set -euo pipefail
+          gh api -X PATCH "repos/$GH_REPO/releases/assets/892030506" -f name=DGram.apk --jq .name
+          gh release upload dgram-74109 SHA256SUMS CHANGELOG.md --clobber
+          gh release edit dgram-74109 --notes-file notes.md
+      - name: Download renamed APK and compare every byte
+        run: |
+          set -euo pipefail
+          gh release download dgram-74109 --pattern '*' --dir final
+          cmp old/74109.apk final/DGram.apk
+          cmp SHA256SUMS final/SHA256SUMS
+          cmp CHANGELOG.md final/CHANGELOG.md
+          cd final
+          sha256sum -c SHA256SUMS
