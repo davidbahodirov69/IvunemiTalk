@@ -167,13 +167,13 @@ public class DGramVaultActivity extends RosePage {
     private void setHidden(long id, boolean hide) {
         Set<String> copy = new HashSet<>(ids(currentAccount));
         if (hide) copy.add(Long.toString(id)); else copy.remove(Long.toString(id));
-        if(!valid())return;
+        if(!valid() || SharedConfig.appLocked || SharedConfig.isWaitingForPasscodeEnter)return;
         SharedPreferences.Editor editor=MessagesController.getMainSettings(currentAccount).edit().putStringSet(key(currentAccount),copy);
-        if(index!=null)try{
+        if(index!=null){try{
             if(hide)index.folders.put(Long.toString(id),folder);else index.folders.remove(Long.toString(id));
             index.save(editor);
         }catch(Exception failure){index=null;folder="";error();populate();return;}
-        else if(hide)return;
+        }else if(hide)return;
         editor.apply();
         if (hide) NotificationsController.getInstance(currentAccount).removeNotificationsForDialog(id);
         android.content.Context context = getParentActivity();

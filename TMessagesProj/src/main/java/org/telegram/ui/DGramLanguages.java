@@ -45,7 +45,7 @@ public final class DGramLanguages extends RosePage {
     }
     public DGramLanguages(int account,long dialog) {
         key = key(account,dialog);
-        languages.sort((a,b)->name(a).compareToIgnoreCase(name(b)));
+        Collections.sort(languages,(a,b)->name(a).compareToIgnoreCase(name(b)));
     }
     public static String target(int account,long dialog,String fallback) {
         android.content.SharedPreferences p=MessagesController.getGlobalMainSettings();

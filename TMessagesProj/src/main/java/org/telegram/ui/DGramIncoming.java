@@ -30,7 +30,7 @@ public final class DGramIncoming {
     }
     void start(){
         stop();
-        if(page.isPeerNoForwards() || !DGramLanguages.auto(account,dialog) || DialogObject.isEncryptedDialog(dialog))return;
+        if(!DGramLanguages.auto(account,dialog) || DialogObject.isEncryptedDialog(dialog) || page.isPeerNoForwards())return;
         target=DGramLanguages.incoming(account,dialog);
         if(target==null){warn("Выберите язык DGram Translate");return;}
         enabled=true;
@@ -55,7 +55,7 @@ public final class DGramIncoming {
         pending.put(c,m);pump();
     }
     private boolean eligible(MessageObject m){
-        if(m==null || m.messageOwner==null || m.getDialogId()!=dialog || m.type!=MessageObject.TYPE_TEXT ||
+        if(m==null || page.isPeerNoForwards() || m.messageOwner==null || m.getDialogId()!=dialog || m.type!=MessageObject.TYPE_TEXT ||
             m.isOutOwner() || m.isSponsored() || m.isSecret() || m.translated || m.getId()<=0 ||
             m.messageOwner.ttl!=0 || m.messageOwner.ttl_period!=0 || m.messageOwner.noforwards ||
             !TextUtils.equals(m.messageText,m.messageOwner.message) || TextUtils.isEmpty(m.messageOwner.message) ||
@@ -102,6 +102,7 @@ public final class DGramIncoming {
         if(token!=epoch)return;
         working=false;
         if(!active(token))return;
+        if(page.isPeerNoForwards()){stop();return;}
         String[] data={source,output};
         if(recent.size()>=64)recent.remove(recent.keySet().iterator().next());
         recent.put(input,data);

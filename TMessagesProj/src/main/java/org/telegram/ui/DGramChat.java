@@ -112,6 +112,9 @@ final class DGramChat {
     }
     void replies(ChatActivityEnterView field){
         if(field==null || field.isEditingMessage() || field.isRecordingAudioVideo())return;
+        if(DGramVaultActivity.hidden(page.getCurrentAccount(),page.getDialogId()) || DialogObject.isEncryptedDialog(page.getDialogId())){
+            hint("Общие шаблоны недоступны в защищённой переписке");return;
+        }
         String slot="dgram.replies."+UserConfig.getInstance(page.getCurrentAccount()).getClientUserId();
         java.util.TreeSet<String> values=new java.util.TreeSet<>(settings.getStringSet(slot,java.util.Collections.emptySet()));
         java.util.ArrayList<String> labels=new java.util.ArrayList<>(values);
