@@ -1,0 +1,34 @@
+name: Check existing signing environment
+on:
+  push:
+    branches: [dgram/black-rose]
+    paths: [.github/workflows/dgram-environment-check.yml]
+permissions:
+  actions: read
+  deployments: read
+  contents: read
+jobs:
+  check:
+    if: github.actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Read environment metadata only, without creating an environment
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          curl --silent --show-error --max-time 25 --output "$RUNNER_TEMP/status.json" --write-out '%{http_code}' \
+            -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/environments/dgram-signing" > "$RUNNER_TEMP/code"
+          status=$(cat "$RUNNER_TEMP/code")
+          echo "Environment metadata status $status"
+          if [[ "$status" == 200 ]]; then
+            jq -e '.name == "dgram-signing"' "$RUNNER_TEMP/status.json" > /dev/null
+            echo "Existing environment confirmed"
+          elif [[ "$status" == 404 ]]; then
+            echo "Environment not found or not visible to Actions. Do not create it automatically."
+          else
+            echo "Unable to verify environment. Signing remains blocked."
+          fi
