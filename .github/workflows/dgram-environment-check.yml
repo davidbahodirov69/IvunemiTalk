@@ -17,18 +17,36 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          REPO_KEY_PRESENT: ${{ secrets.DGRAM_KEYSTORE_BASE64 != '' }}
+          REPO_PASSWORD_PRESENT: ${{ secrets.DGRAM_KEY_PASSWORD != '' }}
+          REPO_CERT_PRESENT: ${{ vars.DGRAM_CERT_SHA256 != '' }}
         run: |
-          set -eu
-          curl --silent --show-error --max-time 25 --output "$RUNNER_TEMP/status.json" --write-out '%{http_code}' \
-            -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
-            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/environments/dgram-signing" > "$RUNNER_TEMP/code"
-          status=$(cat "$RUNNER_TEMP/code")
-          echo "Environment metadata status $status"
+          set -euo pipefail
+          echo "Repository scope indicators key=$REPO_KEY_PRESENT password=$REPO_PASSWORD_PRESENT certificate=$REPO_CERT_PRESENT"
+          result="$RUNNER_TEMP/response.json"
+          probe() {
+            status=$(curl --silent --show-error --max-time 20 --output "$result" --write-out '%{http_code}' \
+              -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY$2")
+            echo "Probe $1 HTTP $status"
+            if [[ "$status" != 200 ]]; then
+              if jq -e '(.message // "") | test("upgrade|make this repository public|plan does not";"i")' "$result" >/dev/null; then
+                echo "Plan restriction on $1"
+              fi
+            fi
+          }
+          probe repository ""
+          probe artifact /actions/artifacts/17035475349
           if [[ "$status" == 200 ]]; then
-            jq -e '.name == "dgram-signing"' "$RUNNER_TEMP/status.json" > /dev/null
-            echo "Existing environment confirmed"
-          elif [[ "$status" == 404 ]]; then
-            echo "Environment not found or not visible to Actions. Do not create it automatically."
-          else
-            echo "Unable to verify environment. Signing remains blocked."
+            jq -e '.expired == false and .workflow_run.head_sha=="c70e7aeb06630add3b811841240daba1e2b1612d"' "$result" >/dev/null
+          fi
+          probe init-tag /git/ref/tags/dgram-key-init
+          probe environments '/environments?per_page=100'
+          if [[ "$status" == 200 ]]; then
+            jq -r '"Visible count "+(.total_count|tostring)+"; dgram-signing present "+(any(.environments[]; (.name|ascii_downcase)=="dgram-signing")|tostring)' "$result"
+          fi
+          probe dgram-signing /environments/dgram-signing
+          if [[ "$status" == 200 ]]; then
+            jq -e '(.name|ascii_downcase)=="dgram-signing"' "$result" >/dev/null
+            echo "Confirmed existing environment"
           fi
