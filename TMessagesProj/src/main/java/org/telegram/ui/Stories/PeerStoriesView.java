@@ -7477,7 +7477,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
         if (BIG_SCREEN) {
             inputBackgroundPaint.setColor(
                 ColorUtils.blendARGB(
-                    0xFF1C2229,
+                    org.telegram.ui.DGramPalette.mediaSurface(0xFF1C2229,.04f),
                     Theme.multAlpha(Color.BLACK, 0.44f),
                     progressToKeyboard
                 )

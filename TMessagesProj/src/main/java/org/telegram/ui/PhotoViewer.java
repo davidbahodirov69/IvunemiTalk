@@ -1371,7 +1371,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         }
         final String url = ((URLSpan) link).getURL();
         int timestamp = -1;
-        BottomSheet.Builder builder = new BottomSheet.Builder(parentActivity, false, resourcesProvider, 0xff1C2229);
+        BottomSheet.Builder builder = new BottomSheet.Builder(parentActivity, false, resourcesProvider, DGramPalette.mediaSurface(0xff1C2229,.05f));
         if (url.startsWith("video?")) {
             try {
                 String timestampStr = url.substring(url.indexOf('?') + 1);
@@ -1452,10 +1452,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         } catch (Exception ignore) {}
         bottomSheet.setItemColor(0,0xffffffff, 0xffffffff);
         bottomSheet.setItemColor(1,0xffffffff, 0xffffffff);
-        bottomSheet.setBackgroundColor(0xff1C2229);
+        bottomSheet.setBackgroundColor(DGramPalette.mediaSurface(0xff1C2229,.05f));
         bottomSheet.setTitleColor(0xff8A8A8A);
         bottomSheet.setCalcMandatoryInsets(true);
-        AndroidUtilities.setNavigationBarColor(bottomSheet, 0xff1C2229, false);
+        AndroidUtilities.setNavigationBarColor(bottomSheet, DGramPalette.mediaSurface(0xff1C2229,.05f), false);
         AndroidUtilities.setLightNavigationBar(bottomSheet, false);
         bottomSheet.scrollNavBar = true;
     }

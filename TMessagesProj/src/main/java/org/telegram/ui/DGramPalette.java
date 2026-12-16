@@ -28,6 +28,15 @@ public final class DGramPalette {
         e.putString("dgram.palette."+KEYS[i],style.colors[0]).putString("dgram.style."+KEYS[i],style.toString());
     }
     static int setting(String name,int fallback){return MessagesController.getGlobalMainSettings().getInt("dgram."+name,fallback);}
+    public static int mediaSurface(int fallback, float tint){
+        if(Theme.getActiveTheme()==null || !"dgram.attheme".equals(Theme.getActiveTheme().assetName))return fallback;
+        int surface=Theme.getColor(Theme.key_windowBackgroundGray)|0xff000000;
+        int accent=Theme.getColor(Theme.key_actionBarTabLine)|0xff000000;
+        int result=androidx.core.graphics.ColorUtils.blendARGB(surface,accent,tint);
+        // White media controls must remain legible with custom light palettes.
+        return androidx.core.graphics.ColorUtils.calculateLuminance(result)>.17
+            ? androidx.core.graphics.ColorUtils.blendARGB(result,Color.BLACK,.6f):result;
+    }
     public static boolean economy(){return MessagesController.getGlobalMainSettings().getBoolean("dgram.economy",false);}
     public static void apply(SparseIntArray colors) {
         set(colors, 0, Theme.key_windowBackgroundWhite, Theme.key_actionBarDefault, Theme.key_chat_wallpaper);
