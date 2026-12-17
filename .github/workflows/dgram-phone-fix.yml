@@ -1,0 +1,63 @@
+name: DGram phone login source fix and baseline verification
+on:
+  push:
+    branches: [dgram/black-rose]
+    paths: [.github/workflows/dgram-phone-fix.yml]
+permissions: {}
+jobs:
+  inspect:
+    if: github.event.repository.private && github.actor == github.repository_owner
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Check signed 74109 and API configuration without logging credentials
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          APP_ID: ${{ secrets.APP_ID }}
+          APP_HASH: ${{ secrets.APP_HASH }}
+        run: |
+          set -euo pipefail
+          gh release download dgram-74109 -p DGram.apk
+          echo '23d1078a941c109112cb94682148aef85c10fe2b0edbc4e993a4e138afa2181c  DGram.apk' | sha256sum -c -
+          python3 - <<'PY'
+          import os,re,zipfile,pathlib
+          source=pathlib.Path('TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java').read_text()
+          demo=re.search(r'String APP_HASH = "([a-f0-9]{32})"',source)[1]
+          with zipfile.ZipFile('DGram.apk') as z:
+              assert any(demo.encode() in z.read(n) for n in z.namelist() if n.endswith('.dex'))
+          print('Baseline DEX contains the upstream API hash')
+          i,h=os.environ['APP_ID'].strip(),os.environ['APP_HASH'].strip()
+          assert re.fullmatch('[1-9][0-9]{0,9}',i) and 4<int(i)<2147483648
+          assert re.fullmatch('[0-9a-f]{32}',h) and h!=demo
+          print('Distinct repository API credentials passed format checks')
+          PY
+  patch:
+    needs: inspect
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Apply exact reviewed edits to login source only
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib,json
+          p=pathlib.Path('TMessagesProj/src/main/java/org/telegram/ui/LoginActivity.java')
+          lines=p.read_text().splitlines()
+          for start,end,old,new in reversed(json.loads(r'''[[2024,2024,[],["        private int phoneAttempt;"]],[2885,2885,[],["            phoneAttempt++;"]],[2964,2965,["                            if (checkPermissions) {"],["                            if (checkPermissions && activityMode != MODE_LOGIN) {"]],[3011,3011,[],["                        // Login must not depend on call permissions or an animation callback.","                        if (activityMode == MODE_LOGIN) {","                            confirmView.dismiss();","                            onNextPressed(code);","                            return;","                        }"]],[3041,3042,["                if (checkPermissions) {"],["                if (checkPermissions && activityMode != MODE_LOGIN) {"]],[3129,3133,["            settings.allow_app_hash = settings.allow_firebase = PushListenerController.GooglePushListenerServiceProvider.INSTANCE.hasServices();","            if (forceDisableSafetyNet || TextUtils.isEmpty(BuildVars.SAFETYNET_KEY)) {","                settings.allow_firebase = false;","            }"],["            // This package has no matching SMS Retriever or Firebase attestation setup.","            settings.allow_app_hash = false;","            settings.allow_firebase = false;"]],[3229,3233,["            int reqId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {","                nextPressed = false;","                if (error == null) {","                    if (response instanceof TLRPC.TL_auth_sentCodeSuccess) {"],["            final int attempt = ++phoneAttempt;","            int reqId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {","                if (phoneAttempt != attempt || currentViewNum != VIEW_PHONE_INPUT) return;","                phoneAttempt++;","                nextPressed = false;","                if (error == null) {","                    if (!(response instanceof TLRPC.auth_SentCode)) {","                        needShowAlert(\"DGram\", \"Не удалось прочитать ответ Telegram. Проверьте обновления DGram.\");","                    } else if (response instanceof TLRPC.TL_auth_sentCodeSuccess) {"]],[3247,3249,["                    if (error.text != null) {","                        if (error.text.contains(\"SESSION_PASSWORD_NEEDED\")) {"],["                    if (TextUtils.isEmpty(error.text)) {","                        needShowAlert(\"DGram\", \"Telegram не подтвердил запрос кода. Ошибка \" + error.code);","                    } else {","                        if (error.text.startsWith(\"API_ID_\")) {","                            needShowAlert(\"DGram\", \"Telegram отклонил параметры приложения. Проверьте версию DGram.\");","                        } else if (error.text.contains(\"SESSION_PASSWORD_NEEDED\")) {"]],[3285,3286,["                        } else if (error.code != -1000) {"],["                        } else if (error.code == -1000 || error.code == -1) {","                            needShowAlert(\"DGram\", \"Запрос прерван. Проверьте подключение к Telegram.\");","                        } else {"]],[3295,3295,[],["            AndroidUtilities.runOnUIThread(() -> {","                if (phoneAttempt != attempt || !nextPressed || currentViewNum != VIEW_PHONE_INPUT ||","                        progressRequestId != reqId || getParentActivity() == null) return;","                phoneAttempt++;","                nextPressed = false;","                needHideProgress(true);","                int state = ConnectionsManager.getInstance(currentAccount).getConnectionState();","                needShowAlert(\"DGram\", state == ConnectionsManager.ConnectionStateWaitingForNetwork","                        ? \"Нет сети. Проверьте доступ DGram к интернету.\"","                        : \"Telegram не ответил за 60 секунд. Проверьте сеть и прокси. Запрос автоматически не повторяется.\");","            }, 60000);"]]]''')):
+              assert lines[start:end]==old
+              lines[start:end]=new
+          p.write_text('\n'.join(lines)+'\n')
+          PY
+          git diff --check
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add TMessagesProj/src/main/java/org/telegram/ui/LoginActivity.java
+          git commit -m 'Continue login without optional call permissions and recover stalled sendCode requests'
+          git push origin HEAD:refs/heads/dgram/black-rose
