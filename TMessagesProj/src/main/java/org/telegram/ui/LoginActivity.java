@@ -2022,6 +2022,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         private boolean ignoreOnPhoneChange = false;
         private boolean ignoreOnPhoneChangePaste = false;
         private boolean nextPressed = false;
+        private int phoneAttempt;
         private boolean confirmedNumber = false;
 
         private int titleClickCount = 0;
@@ -2883,6 +2884,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
         @Override
         public void onCancelPressed() {
+            phoneAttempt++;
             nextPressed = false;
         }
 
@@ -2962,7 +2964,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                                 allowReadCallLog = true;
                                 allowReadPhoneNumbers = true;
                             }
-                            if (checkPermissions) {
+                            if (checkPermissions && activityMode != MODE_LOGIN) {
                                 permissionsItems.clear();
                                 if (!allowCall) {
                                     permissionsItems.add(Manifest.permission.READ_PHONE_STATE);
@@ -3009,6 +3011,12 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                             }
                         }
 
+                        // Login must not depend on call permissions or an animation callback.
+                        if (activityMode == MODE_LOGIN) {
+                            confirmView.dismiss();
+                            onNextPressed(code);
+                            return;
+                        }
                         confirmView.animateProgress(()->{
                             confirmView.dismiss();
                             AndroidUtilities.runOnUIThread(()-> {
@@ -3039,7 +3047,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     allowReadPhoneNumbers = getParentActivity().checkSelfPermission(Manifest.permission.READ_PHONE_NUMBERS) == PackageManager.PERMISSION_GRANTED;
                 }
-                if (checkPermissions) {
+                if (checkPermissions && activityMode != MODE_LOGIN) {
                     permissionsItems.clear();
                     if (!allowCall) {
                         permissionsItems.add(Manifest.permission.READ_PHONE_STATE);
@@ -3127,10 +3135,9 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             TLRPC.TL_codeSettings settings = new TLRPC.TL_codeSettings();
             settings.allow_flashcall = simcardAvailable && allowCall && allowCancelCall && allowReadCallLog;
             settings.allow_missed_call = simcardAvailable && allowCall;
-            settings.allow_app_hash = settings.allow_firebase = PushListenerController.GooglePushListenerServiceProvider.INSTANCE.hasServices();
-            if (forceDisableSafetyNet || TextUtils.isEmpty(BuildVars.SAFETYNET_KEY)) {
-                settings.allow_firebase = false;
-            }
+            // This package has no matching SMS Retriever or Firebase attestation setup.
+            settings.allow_app_hash = false;
+            settings.allow_firebase = false;
 
             ArrayList<TLRPC.TL_auth_authorization> loginTokens = AuthTokensHelper.getSavedLogInTokens();
             if (loginTokens != null) {
@@ -3227,10 +3234,15 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             phoneInputData.phoneNumber = "+" + codeField.getText() + " " + phoneField.getText();
             phoneInputData.country = currentCountry;
             phoneInputData.patterns = phoneFormatMap.get(codeField.getText().toString());
+            final int attempt = ++phoneAttempt;
             int reqId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+                if (phoneAttempt != attempt || currentViewNum != VIEW_PHONE_INPUT) return;
+                phoneAttempt++;
                 nextPressed = false;
                 if (error == null) {
-                    if (response instanceof TLRPC.TL_auth_sentCodeSuccess) {
+                    if (!(response instanceof TLRPC.auth_SentCode)) {
+                        needShowAlert("DGram", "Не удалось прочитать ответ Telegram. Проверьте обновления DGram.");
+                    } else if (response instanceof TLRPC.TL_auth_sentCodeSuccess) {
                         final TLRPC.auth_Authorization auth = ((TLRPC.TL_auth_sentCodeSuccess) response).authorization;
                         if (auth instanceof TLRPC.TL_auth_authorizationSignUpRequired) {
                             final TLRPC.TL_auth_authorizationSignUpRequired authorization = (TLRPC.TL_auth_authorizationSignUpRequired) auth;
@@ -3245,8 +3257,12 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                         fillNextCodeParams(params, (TLRPC.auth_SentCode) response);
                     }
                 } else {
-                    if (error.text != null) {
-                        if (error.text.contains("SESSION_PASSWORD_NEEDED")) {
+                    if (TextUtils.isEmpty(error.text)) {
+                        needShowAlert("DGram", "Telegram не подтвердил запрос кода. Ошибка " + error.code);
+                    } else {
+                        if (error.text.startsWith("API_ID_")) {
+                            needShowAlert("DGram", "Telegram отклонил параметры приложения. Проверьте версию DGram.");
+                        } else if (error.text.contains("SESSION_PASSWORD_NEEDED")) {
                             TL_account.getPassword req2 = new TL_account.getPassword();
                             ConnectionsManager.getInstance(currentAccount).sendRequest(req2, (response1, error1) -> AndroidUtilities.runOnUIThread(() -> {
                                 nextPressed = false;
@@ -3283,7 +3299,9 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                             needShowAlert(getString(R.string.RestorePasswordNoEmailTitle), getString("CodeExpired", R.string.CodeExpired));
                         } else if (error.text.startsWith("FLOOD_WAIT")) {
                             needShowAlert(getString(R.string.RestorePasswordNoEmailTitle), getString("FloodWait", R.string.FloodWait));
-                        } else if (error.code != -1000) {
+                        } else if (error.code == -1000 || error.code == -1) {
+                            needShowAlert("DGram", "Запрос прерван. Проверьте подключение к Telegram.");
+                        } else {
                             AlertsCreator.processError(currentAccount, error, LoginActivity.this, req, phoneInputData.phoneNumber);
                         }
                     }
@@ -3293,6 +3311,17 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 }
             }), ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagWithoutLogin | ConnectionsManager.RequestFlagTryDifferentDc | ConnectionsManager.RequestFlagEnableUnauthorized);
             needShowProgress(reqId);
+            AndroidUtilities.runOnUIThread(() -> {
+                if (phoneAttempt != attempt || !nextPressed || currentViewNum != VIEW_PHONE_INPUT ||
+                        progressRequestId != reqId || getParentActivity() == null) return;
+                phoneAttempt++;
+                nextPressed = false;
+                needHideProgress(true);
+                int state = ConnectionsManager.getInstance(currentAccount).getConnectionState();
+                needShowAlert("DGram", state == ConnectionsManager.ConnectionStateWaitingForNetwork
+                        ? "Нет сети. Проверьте доступ DGram к интернету."
+                        : "Telegram не ответил за 60 секунд. Проверьте сеть и прокси. Запрос автоматически не повторяется.");
+            }, 60000);
         }
 
         private boolean numberFilled;
