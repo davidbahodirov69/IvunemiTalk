@@ -19,6 +19,8 @@ final class DGramChat {
     private final ChatActivity page;
     private final SharedPreferences settings;
     private final String key;
+    private final int ownerAccount;
+    private final long ownerUser,ownerDialog;
     private int style, ticket;
     private boolean busy;
     private static final String[] names={"Как в приложении","Чёрная роза","Сиреневый вечер","Мята"};
@@ -28,10 +30,53 @@ final class DGramChat {
 
     DGramChat(ChatActivity page,int account,long dialog){
         this.page=page;
+        ownerAccount=account;
+        ownerUser=UserConfig.getInstance(account).getClientUserId();
+        ownerDialog=dialog;
         settings=MessagesController.getMainSettings(account);
         key="dgram.chat.style."+UserConfig.getInstance(account).getClientUserId()+"."+dialog;
         style=settings.getInt(key,0);
         if(style<0 || style>=names.length)style=0;
+    }
+    private boolean sameChat(){
+        return page.getParentActivity()!=null && !page.isPaused() && !SharedConfig.appLocked &&
+            !SharedConfig.isWaitingForPasscodeEnter && ownerUser!=0 && page.getCurrentAccount()==ownerAccount &&
+            page.getDialogId()==ownerDialog && UserConfig.getInstance(ownerAccount).getClientUserId()==ownerUser;
+    }
+    private boolean allowTemplates(){
+        return sameChat() && !DialogObject.isEncryptedDialog(ownerDialog) && !page.isPeerNoForwards()
+            && !DGramVaultActivity.hidden(ownerAccount,ownerDialog);
+    }
+    boolean gesture(String name,boolean fallback){
+        return settings.getBoolean(key+".gesture."+name,DGramSettingsActivity.flag(name,fallback));
+    }
+    void gestures(){
+        if(!sameChat())return;
+        String[] keys={"swipe","doubleIn","doubleOut","hideKeyboardOnScroll"};
+        String[] labels={"Ответ свайпом","Двойное нажатие по входящим","Двойное нажатие по исходящим","Скрытие клавиатуры при прокрутке"};
+        String[] items=new String[keys.length+1];
+        for(int i=0;i<keys.length;i++){
+            String status=gesture(keys[i],i!=3)?"Вкл.":"Выкл.";
+            items[i]=labels[i]+" · "+status+(settings.contains(key+".gesture."+keys[i])?"":" (общее)");
+        }
+        items[keys.length]="Вернуть общие настройки";
+        page.showDialog(new AlertDialog.Builder(page.getParentActivity()).setTitle("Жесты этого чата")
+            .setItems(items,(d,i)->{
+                if(!sameChat())return;
+                if(i==keys.length){
+                    SharedPreferences.Editor editor=settings.edit();
+                    for(String name:keys)editor.remove(key+".gesture."+name);
+                    editor.apply();
+                    return;
+                }
+                String pref=key+".gesture."+keys[i];
+                page.showDialog(new AlertDialog.Builder(page.getParentActivity()).setTitle(labels[i])
+                    .setItems(new String[]{"Как в приложении","Включить","Выключить"},(choice,n)->{
+                        if(!sameChat())return;
+                        if(n==0)settings.edit().remove(pref).apply();
+                        else settings.edit().putBoolean(pref,n==1).apply();
+                    }).create());
+            }).create());
     }
     boolean custom(){return style!=0;}
     int color(int k) {
@@ -104,7 +149,7 @@ final class DGramChat {
     }
     void leave(){ticket++;busy=false;}
     private boolean active(int id){
-        return ticket==id && !page.isPaused() && page.getParentActivity()!=null &&
+        return ticket==id && sameChat() && !page.isPaused() && page.getParentActivity()!=null &&
             !SharedConfig.appLocked && !SharedConfig.isWaitingForPasscodeEnter;
     }
     private void hint(String message){
@@ -112,7 +157,7 @@ final class DGramChat {
     }
     void replies(ChatActivityEnterView field){
         if(field==null || field.isEditingMessage() || field.isRecordingAudioVideo())return;
-        if(DGramVaultActivity.hidden(page.getCurrentAccount(),page.getDialogId()) || DialogObject.isEncryptedDialog(page.getDialogId())){
+        if(!allowTemplates()){
             hint("Общие шаблоны недоступны в защищённой переписке");return;
         }
         String slot="dgram.replies."+UserConfig.getInstance(page.getCurrentAccount()).getClientUserId();
@@ -121,12 +166,14 @@ final class DGramChat {
         labels.add("＋  Создать общий шаблон");
         page.showDialog(new AlertDialog.Builder(page.getParentActivity()).setTitle("Шаблоны аккаунта")
             .setItems(labels.toArray(new String[0]),(d,i)->{
+                if(!allowTemplates())return;
                 if(i==labels.size()-1){
                     android.widget.EditText input=new android.widget.EditText(page.getParentActivity());
                     input.setHint("Без паролей и личных данных");input.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
                     input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(512)});
                     page.showDialog(new AlertDialog.Builder(page.getParentActivity()).setTitle("Доступен во всех чатах аккаунта").setView(input)
                         .setPositiveButton("Сохранить",(a,b)->{
+                            if(!allowTemplates())return;
                             String s=input.getText().toString().trim();
                             if(values.size()>=40){hint("До 40 шаблонов");return;}
                             if(!s.isEmpty()){values.add(s);settings.edit().putStringSet(slot,values).apply();}
@@ -135,10 +182,11 @@ final class DGramChat {
                     String text=labels.get(i);
                     page.showDialog(new AlertDialog.Builder(page.getParentActivity()).setMessage(text)
                         .setPositiveButton("Вставить",(a,b)->{
-                            if(page.isPaused() || field.isEditingMessage() || field.isRecordingAudioVideo())return;
+                            if(!allowTemplates() || field.isEditingMessage() || field.isRecordingAudioVideo())return;
                             CharSequence existing=field.getFieldText();
                             field.setFieldText(TextUtils.isEmpty(existing)?text:TextUtils.concat(existing," ",text));
                         }).setNegativeButton("Отмена",null).setNeutralButton("Удалить",(a,b)->{
+                            if(!allowTemplates())return;
                             values.remove(text);settings.edit().putStringSet(slot,values).apply();
                         }).create());
                 }

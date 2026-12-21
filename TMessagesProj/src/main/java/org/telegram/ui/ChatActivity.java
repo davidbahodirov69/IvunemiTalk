@@ -1238,6 +1238,9 @@ public class ChatActivity extends BaseFragment implements
     private ChatActivity parentChatActivity;
     public ThemeDelegate themeDelegate;
     private DGramChat roseChat;
+    private boolean dgramGesture(String name,boolean fallback){
+        return roseChat==null ? DGramSettingsActivity.flag(name,fallback) : roseChat.gesture(name,fallback);
+    }
     private DGramIncoming roseIncoming;
     private Drawable roseOriginalBackground;
     public void translateDGramDraft() {
@@ -2023,7 +2026,7 @@ public class ChatActivity extends BaseFragment implements
             } else {
                 return;
             }
-            if(messageObject==null || !DGramSettingsActivity.flag(messageObject.isOutOwner()?"doubleOut":"doubleIn",true))return;
+            if(messageObject==null || !dgramGesture(messageObject.isOutOwner()?"doubleOut":"doubleIn",true))return;
             if (messageObject.isSecret() || !messageObject.canSetReaction() || messageObject.isExpiredStory() || messageObject.type == MessageObject.TYPE_JOINED_CHANNEL) {
                 return;
             }
@@ -3828,6 +3831,7 @@ public class ChatActivity extends BaseFragment implements
                     roseChat.choose(ChatActivity.this::roseRedraw);
                     return;
                 }
+                if(id==0x444757 && roseChat!=null){roseChat.gestures();return;}
                 if(id==0x444756 && roseChat!=null){presentFragment(new DGramFilters(currentAccount,dialog_id));return;}
                 if(id==0x444755 && roseChat!=null){roseChat.replies(chatActivityEnterView);return;}
                 if (id==0x444754) {
@@ -4523,6 +4527,7 @@ public class ChatActivity extends BaseFragment implements
                 headerItem.lazilyAddSubItem(boost_group, drawable, LocaleController.getString(ChatObject.isChannelAndNotMegaGroup(currentChat) ? R.string.BoostingBoostChannelMenu : R.string.BoostingBoostGroupMenu));
             }
             if(roseChat!=null){
+                headerItem.lazilyAddSubItem(0x444757,R.drawable.msg_customize,"Жесты этого чата");
                 headerItem.lazilyAddSubItem(0x444753, R.drawable.msg_background, "Оформление DGram");
                 if(!isSecretChat() && !isPeerNoForwards() && !DGramVaultActivity.hidden(currentAccount,dialog_id))
                     headerItem.lazilyAddSubItem(0x444756,R.drawable.msg_folders,"Фильтр сообщений");
@@ -5189,7 +5194,7 @@ public class ChatActivity extends BaseFragment implements
                 if (isTopicsSidebarEnabled() && slidingView == null && processTopicsPanelSwipe(e)) {
                     return;
                 }
-                if (e != null && e.getAction() == MotionEvent.ACTION_DOWN && !startedTrackingSlidingView && !maybeStartTrackingSlidingView && slidingView == null && !inPreviewMode && DGramNavigation.store().getBoolean("dgram.swipe",true)) {
+                if (e != null && e.getAction() == MotionEvent.ACTION_DOWN && !startedTrackingSlidingView && !maybeStartTrackingSlidingView && slidingView == null && !inPreviewMode && dgramGesture("swipe",true)) {
                     View view = getPressedChildView();
                     if (view instanceof ChatMessageCell || view instanceof ChatActionCell
                             && ((ChatActionCell) view).canSwipeGramTransferReply(e.getX() - view.getX(), e.getY() - view.getY())) {
@@ -7020,7 +7025,7 @@ public class ChatActivity extends BaseFragment implements
                         wasManualScroll = true;
                         scrollingChatListView = true;
                     } else if (newState == RecyclerView.SCROLL_STATE_DRAGGING) {
-                        if(chatActivityEnterView!=null && DGramSettingsActivity.flag("hideKeyboardOnScroll",false)
+                        if(chatActivityEnterView!=null && dgramGesture("hideKeyboardOnScroll",false)
                                 && chatActivityEnterView.getEditField()!=null && chatActivityEnterView.getEditField().hasFocus()){
                             chatActivityEnterView.closeKeyboard();
                         }

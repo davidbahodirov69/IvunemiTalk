@@ -175,7 +175,13 @@ public final class DGramPalette {
         colors.put(Theme.key_featuredStickers_buttonText, label);
         int bubble = Color.parseColor(color(3));
         boolean light = androidx.core.graphics.ColorUtils.calculateLuminance(bubble) > 0.179;
-        colors.put(Theme.key_chat_messageTextOut, light ? 0xff21151c : Color.WHITE);
+        colors.put(Theme.key_chat_messageTextOut, RosePage.readable(light ? 0xff21151c : Color.WHITE,bubble));
+        int secondary=RosePage.readable(light ? 0xff473346 : 0xffffcde2,bubble);
+        for(int slot:new int[]{Theme.key_chat_outTimeText,Theme.key_chat_outReplyNameText,
+                Theme.key_chat_messageLinkOut,Theme.key_chat_outSentCheck,Theme.key_chat_outSentCheckRead,
+                Theme.key_chat_outReplyLine})colors.put(slot,secondary);
+        int incoming=Color.parseColor(color(6));
+        colors.put(Theme.key_chat_inTimeText,RosePage.readable(Color.parseColor(color(5)),incoming));
         colors.put(Theme.key_chat_messageTextIn,RosePage.readable(Color.parseColor(color(4)),Color.parseColor(color(6))));
         set(colors, 4, Theme.key_windowBackgroundWhiteBlackText, Theme.key_chats_name, Theme.key_actionBarDefaultTitle, Theme.key_dialogTextBlack, Theme.key_chat_messagePanelText);
     }
