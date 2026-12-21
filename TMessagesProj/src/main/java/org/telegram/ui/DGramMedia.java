@@ -7,6 +7,27 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.ui.ActionBar.AlertDialog;
 
 public final class DGramMedia extends RosePage {
+    private static final String[] CAMERA={"Последняя использованная","Фронтальная","Основная"};
+    private static final String[] MIC={"Системная обработка","Микрофон","Режим распознавания речи","Без аппаратной обработки, если доступно"};
+    private static int choice(String key,String[] options){
+        int n=MessagesController.getGlobalMainSettings().getInt("dgram.record."+key,0);
+        return n<0 || n>=options.length?0:n;
+    }
+    private void recordingOption(LinearLayout group,String title,String key,String[] items){
+        row(group,title,items[choice(key,items)],null,()->showDialog(
+            new AlertDialog.Builder(getParentActivity()).setTitle(title).setItems(items,(d,n)->{
+                MessagesController.getGlobalMainSettings().edit().putInt("dgram.record."+key,n).apply();
+                populate();
+            }).create()));
+    }
+    public static RoundVideoSession.CameraFacing initialCamera(){
+        switch(choice("camera",CAMERA)){
+            case 1:return RoundVideoSession.CameraFacing.FRONT;
+            case 2:return RoundVideoSession.CameraFacing.BACK;
+            default:return SharedSettings.roundVideoLastCamera.get();
+        }
+    }
+    public static boolean rememberCamera(){return choice("camera",CAMERA)==0;}
     private static final int[] SEEK={10,5,15,30};
     public static int seekMillis(){return 1000*SEEK[index("seek",SEEK)];}
     public static boolean hideCameraTile(){return DGramSettingsActivity.flag("hideCameraTile",false);}
@@ -61,10 +82,16 @@ public final class DGramMedia extends RosePage {
         option(video,"Предел битрейта","bits",BITS," Мбит/с");
         row(video,"При сжатии","Размер имеет приоритет над пресетом. Пределы действуют при уменьшении видео в редакторе. Для оригинала отправьте файл. Итог зависит от кодека.",null,null);
         LinearLayout record=card("Запись");
+        recordingOption(record,"Начальная камера кружков","camera",CAMERA);
+        if(org.telegram.messenger.MediaController.shouldUseAudioRecorderV2(currentAccount)){
+            recordingOption(record,"Источник звука для голосовых","mic",MIC);
+            row(record,"Запись Opus","Входной сигнал 48 кГц, моно. Режим распознавания не переводит речь в текст. При несовместимости используется системный источник. RNNoise настраивается отдельно.",null,null);
+        }else row(record,"Выбор источника звука","Доступен в новом режиме записи голосовых",null,()->presentFragment(new AudioRecorderSettingsActivity()));
         row(record,"Высокое качество кружков","Цель 640 × 640, 60 кадров/с, 4 Мбит/с. Камера и кодек могут снизить параметры.",null,()->{
             showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Применить профиль записи?")
                 .setMessage("Увеличатся расход заряда и размер файла. Параметры можно поменять в настройках кружков.")
                 .setNegativeButton("Отмена",null).setPositiveButton("Применить",(d,i)->{
+                    SharedSettings.roundVideoCameraResolution.set(RoundVideoSession.CameraResolution.HIGH);
                     SharedSettings.roundVideoOutputResolution.set(RoundVideoSession.OutputResolution.P640);
                     SharedSettings.roundVideoFrameRate.set(RoundVideoSession.FrameRate.FPS_60);
                     SharedSettings.roundVideoVideoBitrate.set(4_000_000);

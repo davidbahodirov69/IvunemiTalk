@@ -430,7 +430,7 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         RoundVideoSession.FrameRate captureFps = selectRecordingSizeAndRate();
         session = new RoundVideoSession.Builder(getContext(), textureView)
                 .setOutputDirectory(new File(ApplicationLoader.getFilesDirFixed(), "cache"))
-                .setInitialFacing(SharedSettings.roundVideoLastCamera.get())
+                .setInitialFacing(org.telegram.ui.DGramMedia.initialCamera())
                 .setOutputResolution(activeOutputResolution)
                 .setVideoBitrate(SharedSettings.roundVideoVideoBitrate.get())
                 .setCameraResolution(SharedSettings.roundVideoCameraResolution.get())
@@ -809,7 +809,7 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         ) {
             capabilities = cameraCapabilities;
             if (cameraCapabilities.getActiveFacing() != null) {
-                SharedSettings.roundVideoLastCamera.set(cameraCapabilities.getActiveFacing());
+                if(org.telegram.ui.DGramMedia.rememberCamera())SharedSettings.roundVideoLastCamera.set(cameraCapabilities.getActiveFacing());
             }
             updateButtons();
         }

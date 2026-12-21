@@ -148,6 +148,10 @@ final class DGramChat {
         if(field==null || field.isEditingMessage() || field.isRecordingAudioVideo() || busy)return;
         int account=page.getCurrentAccount();
         long dialog=page.getDialogId();
+        if(DialogObject.isEncryptedDialog(dialog) || page.isPeerNoForwards()){
+            hint("Перевод черновика недоступен в защищённой переписке");
+            return;
+        }
         String target=DGramLanguages.draftTarget(account,dialog);
         CharSequence value=field.getFieldText();
         if(!DGramSettingsActivity.localTranslation()){
@@ -176,7 +180,7 @@ final class DGramChat {
             client.downloadModelIfNeeded(new com.google.mlkit.common.model.DownloadConditions.Builder().requireWifi().build()).onSuccessTask(v->client.translate(original)).addOnCompleteListener(result->{
                 client.close();
                 if(ticket==id)busy=false;
-                if(!active(id) || page.getDialogId()!=dialog || !DGramSettingsActivity.localTranslation() ||
+                if(!active(id) || page.isPeerNoForwards() || page.getCurrentAccount()!=account || page.getDialogId()!=dialog || !DGramSettingsActivity.localTranslation() ||
                     !target.equals(DGramLanguages.draftTarget(account,dialog)) || !TextUtils.equals(original,field.getFieldText()))return;
                 if(!result.isSuccessful() || TextUtils.isEmpty(result.getResult())){
                     page.showDialog(new AlertDialog.Builder(page.getParentActivity()).setTitle("Перевод не выполнен")
@@ -190,7 +194,7 @@ final class DGramChat {
                 page.showDialog(new AlertDialog.Builder(page.getParentActivity()).setTitle("Перевод · "+source+" → "+target)
                     .setMessage(translated)
                     .setPositiveButton("Вставить в черновик",(d,i)->{
-                        if(active(id) && !field.isEditingMessage() && !field.isRecordingAudioVideo() &&
+                        if(active(id) && page.getCurrentAccount()==account && !page.isPeerNoForwards() && DGramSettingsActivity.localTranslation() && !field.isEditingMessage() && !field.isRecordingAudioVideo() &&
                             page.getDialogId()==dialog && TextUtils.equals(original,field.getFieldText()))
                             field.setFieldText(translated);
                     }).setNegativeButton("Отмена",null).create());

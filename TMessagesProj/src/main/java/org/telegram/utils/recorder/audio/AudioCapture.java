@@ -124,6 +124,34 @@ final class AudioCapture {
         }
     }
 
+    private static int preferredInput(){
+        int mode=org.telegram.messenger.MessagesController.getGlobalMainSettings().getInt("dgram.record.mic",0);
+        if(mode==1)return MediaRecorder.AudioSource.MIC;
+        if(mode==2)return MediaRecorder.AudioSource.VOICE_RECOGNITION;
+        if(mode==3 && android.os.Build.VERSION.SDK_INT>=24){
+            android.media.AudioManager audio=(android.media.AudioManager)
+                org.telegram.messenger.ApplicationLoader.applicationContext.getSystemService(android.content.Context.AUDIO_SERVICE);
+            if(audio!=null && "true".equalsIgnoreCase(audio.getProperty(android.media.AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED)))
+                return MediaRecorder.AudioSource.UNPROCESSED;
+        }
+        return MediaRecorder.AudioSource.DEFAULT;
+    }
+
+    private static AudioRecord openMicrophone(int source,int bufferBytes){
+        AudioRecord recorder=new AudioRecord(source,SAMPLE_RATE,AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,bufferBytes);
+        boolean ready=false;
+        try{
+            if(recorder.getState()!=AudioRecord.STATE_INITIALIZED)throw new IllegalStateException("AudioRecord unavailable");
+            recorder.startRecording();
+            ready=recorder.getRecordingState()==AudioRecord.RECORDSTATE_RECORDING;
+            if(!ready)throw new IllegalStateException("AudioRecord not recording");
+            return recorder;
+        }finally{
+            if(!ready)recorder.release();
+        }
+    }
+
     private void startCapture() {
         try {
             if (stopRequested) {
@@ -139,19 +167,12 @@ final class AudioCapture {
                 minimumBufferSize = FRAME_BYTES * 4;
             }
             int audioRecordBufferSize = Math.max(minimumBufferSize * 2, FRAME_BYTES * 4);
-            audioRecord = new AudioRecord(
-                    MediaRecorder.AudioSource.DEFAULT,
-                    SAMPLE_RATE,
-                    AudioFormat.CHANNEL_IN_MONO,
-                    AudioFormat.ENCODING_PCM_16BIT,
-                    audioRecordBufferSize
-            );
-            if (audioRecord.getState() != AudioRecord.STATE_INITIALIZED) {
-                throw new IllegalStateException("Unable to initialize AudioRecord");
-            }
-            audioRecord.startRecording();
-            if (audioRecord.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
-                throw new IllegalStateException("Unable to start AudioRecord");
+            int requested=preferredInput();
+            try{
+                audioRecord=openMicrophone(requested,audioRecordBufferSize);
+            }catch(IllegalArgumentException | IllegalStateException unavailable){
+                if(requested==MediaRecorder.AudioSource.DEFAULT || stopRequested)throw unavailable;
+                audioRecord=openMicrophone(MediaRecorder.AudioSource.DEFAULT,audioRecordBufferSize);
             }
             diagnostics.log("AudioRecord started: minBufferBytes=" + minimumBufferSize
                     + ", bufferBytes=" + audioRecordBufferSize
