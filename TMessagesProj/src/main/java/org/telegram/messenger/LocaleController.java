@@ -2890,6 +2890,10 @@ public class LocaleController {
     }
 
     public static String formatShortNumber(int number, int[] rounded) {
+        if (number >= 1000 && org.telegram.ui.DGramSettingsActivity.flag("exactNumbers", false)) {
+            if (rounded != null && rounded.length > 0) rounded[0] = number;
+            return Integer.toString(number);
+        }
         StringBuilder K = new StringBuilder();
         int lastDec = 0;
         int KCount = 0;

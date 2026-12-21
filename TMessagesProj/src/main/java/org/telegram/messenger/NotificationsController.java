@@ -3480,7 +3480,7 @@ public class NotificationsController extends BaseController implements Notificat
             }
             notificationDelayWakelock.acquire(10000);
             notificationsQueue.cancelRunnable(notificationDelayRunnable);
-            notificationsQueue.postRunnable(notificationDelayRunnable, (onlineReason ? 3 * 1000 : 1000));
+            notificationsQueue.postRunnable(notificationDelayRunnable, org.telegram.ui.DGramSettingsActivity.flag("noDelay", false) ? 0 : (onlineReason ? 3 * 1000 : 1000));
         } catch (Exception e) {
             FileLog.e(e);
             showOrUpdateNotification(notifyCheck);

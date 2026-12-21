@@ -149,6 +149,12 @@ public class DGramSettingsActivity extends RosePage {
         LinearLayout animation=section("Анимации");
         LinearLayout performance=section("Производительность");
         LinearLayout info=section("Дополнительные функции");
+        SharedPreferences alerts=MessagesController.getNotificationsSettings(currentAccount);
+        boolean vibration=alerts.getBoolean("EnableInAppVibrate",true);
+        row(info,"Вибрация внутри приложения","Для текущего аккаунта с учётом настроек Android",vibration,()->{
+            alerts.edit().putBoolean("EnableInAppVibrate",!vibration).apply();
+            populate();
+        });
         row(dialogs,"Папки","Создание, название, значок, цвет и порядок",null,()->presentFragment(new DGramFolders(null)));
         toggle(dialogs,"Компактная кнопка бота","Оставляет значок меню вместо широкой надписи у поля ввода","compactBot",true);
         row(dialogs,"Фильтр сообщений","Локальные фразы, регистр и сворачивание текста",null,()->presentFragment(new DGramFilters(currentAccount,0)));

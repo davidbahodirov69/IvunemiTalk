@@ -7552,7 +7552,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
             CharSequence[] text = new CharSequence[]{ new SpannableStringBuilder(messageEditText == null ? "" : messageEditText.getTextToUse()) };
             MessageObject.addLinks(true, text[0]);
-            message.entities.addAll(MediaDataController.getInstance(currentAccount).getEntities(text, true));
+            message.entities.addAll(MediaDataController.getInstance(currentAccount).getEntities(text, true, !org.telegram.ui.DGramSettingsActivity.flag("literal", false)));
             message.message = text[0].toString();
 
             if (replyingMessageObject != null && !replyingMessageObject.isTopicMainMessage) {
@@ -9586,7 +9586,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         message.from_id = MessagesController.getInstance(currentAccount).getPeer(UserConfig.getInstance(currentAccount).getClientUserId());
         final CharSequence[] t = new CharSequence[]{ new SpannableStringBuilder(text) };
         MessageObject.addLinks(true, t[0]);
-        message.entities.addAll(MediaDataController.getInstance(currentAccount).getEntities(t, true));
+        message.entities.addAll(MediaDataController.getInstance(currentAccount).getEntities(t, true, !org.telegram.ui.DGramSettingsActivity.flag("literal", false)));
         message.message = t[0].toString();
         if (replyingMessageObject != null && !replyingMessageObject.isTopicMainMessage) {
             final TLRPC.TL_messageReplyHeader reply_to = new TLRPC.TL_messageReplyHeader();
@@ -12116,7 +12116,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         text = AndroidUtilities.getTrimmedString(text);
 
         CharSequence[] message = new CharSequence[]{text};
-        ArrayList<TLRPC.MessageEntity> entities = MediaDataController.getInstance(currentAccount).getEntities(message, true);
+        ArrayList<TLRPC.MessageEntity> entities = MediaDataController.getInstance(currentAccount).getEntities(message, true, !org.telegram.ui.DGramSettingsActivity.flag("literal", false));
         text = message[0];
         for (int a = 0, N = entities.size(); a < N; a++) {
             TLRPC.MessageEntity entity = entities.get(a);
@@ -12221,7 +12221,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             BotWebViewVibrationEffect.APP_ERROR.vibrate();
             return;
         }
-        ArrayList<TLRPC.MessageEntity> entities = MediaDataController.getInstance(currentAccount).getEntities(message, supportsSendingNewEntities());
+        ArrayList<TLRPC.MessageEntity> entities = MediaDataController.getInstance(currentAccount).getEntities(message, supportsSendingNewEntities(), !org.telegram.ui.DGramSettingsActivity.flag("literal", false));
         if (!TextUtils.equals(message[0], editingMessageObject.messageText) || entities != null && !entities.isEmpty() || !editingMessageObject.messageOwner.entities.isEmpty() || editingMessageObject.messageOwner.media instanceof TLRPC.TL_messageMediaWebPage) {
             editingMessageObject.editingMessage = message[0];
             editingMessageObject.editingMessageEntities = entities;
@@ -12359,7 +12359,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     part = AndroidUtilities.getTrimmedString(part);
                 }
                 CharSequence[] message = new CharSequence[]{ part };
-                ArrayList<TLRPC.MessageEntity> entities = MediaDataController.getInstance(currentAccount).getEntities(message, supportsNewEntities);
+                ArrayList<TLRPC.MessageEntity> entities = MediaDataController.getInstance(currentAccount).getEntities(message, supportsNewEntities, !org.telegram.ui.DGramSettingsActivity.flag("literal", false));
                 MessageObject.SendAnimationData sendAnimationData = null;
 
                 if (!delegate.hasForwardingMessages()) {
@@ -14555,7 +14555,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         };
         if (applyCaption) {
             CharSequence[] text = new CharSequence[] { messageEditText == null ? "" : messageEditText.getTextToUse() };
-            ArrayList<TLRPC.MessageEntity> entities = MediaDataController.getInstance(currentAccount).getEntities(text, true);
+            ArrayList<TLRPC.MessageEntity> entities = MediaDataController.getInstance(currentAccount).getEntities(text, true, !org.telegram.ui.DGramSettingsActivity.flag("literal", false));
             String message = text[0].toString();
             CharSequence cs = new SpannableStringBuilder(message);
             MessageObject.addEntitiesToText(cs, entities, true, true, false, true);
@@ -15501,7 +15501,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
         try {
             final CharSequence[] message = new CharSequence[]{ new SpannableStringBuilder(text) };
-            final ArrayList<TLRPC.MessageEntity> entities = MediaDataController.getInstance(currentAccount).getEntities(message, true);
+            final ArrayList<TLRPC.MessageEntity> entities = MediaDataController.getInstance(currentAccount).getEntities(message, true, !org.telegram.ui.DGramSettingsActivity.flag("literal", false));
             if (entities == null || entities.isEmpty()) {
                 return text;
             }
@@ -20619,7 +20619,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     public TLRPC.TL_textWithEntities getTextWithEntities() {
         final TLRPC.TL_textWithEntities text = new TLRPC.TL_textWithEntities();
         final CharSequence[] message = new CharSequence[]{ new SpannableStringBuilder(getEditText()) };
-        text.entities = MediaDataController.getInstance(UserConfig.selectedAccount).getEntities(message, true);
+        text.entities = MediaDataController.getInstance(UserConfig.selectedAccount).getEntities(message, true, !org.telegram.ui.DGramSettingsActivity.flag("literal", false));
         text.text = message[0].toString();
         return text;
     }
