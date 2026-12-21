@@ -26,6 +26,9 @@ final class DGramLiquidBar extends LayerDrawable {
     private float stretch, bend, zoom, glint, haze, glow;
     private int accent, lastHeight;
     private boolean enabled, animate, pressed, failed;
+    private boolean flat;
+    private int flatColor,flatRadius;
+    private final Paint fallbackPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private Optics optics;
 
     DGramLiquidBar(MainTabsLayout host,Drawable surface){
@@ -47,7 +50,12 @@ final class DGramLiquidBar extends LayerDrawable {
     }
     void configure(int color){
         release();
-        enabled=DGramPalette.active() && DGramPalette.glassStrength()>0;
+        android.os.PowerManager power=(android.os.PowerManager)host.getContext().getSystemService(android.content.Context.POWER_SERVICE);
+        boolean saving=power!=null && power.isPowerSaveMode();
+        flat=DGramPalette.active() && (saving || DGramPalette.glassStrength()==0);
+        flatColor=android.graphics.Color.parseColor(DGramPalette.color(1));
+        flatRadius=org.telegram.messenger.AndroidUtilities.dp(DGramPalette.setting("radius",22));
+        enabled=DGramPalette.active() && !flat;
         accent=color&0xffffff;
         stretch=amount("stretch",64);
         bend=amount("refraction",56);
@@ -67,6 +75,7 @@ final class DGramLiquidBar extends LayerDrawable {
         invalidateSelf();
     }
     boolean enabled(){return enabled;}
+    boolean flat(){return flat;}
     void release(){
         travel.cancel();
         lift.cancel();
@@ -84,6 +93,7 @@ final class DGramLiquidBar extends LayerDrawable {
             center=destination=Float.NaN;
             return;
         }
+        if(!animate && pressed!=down)host.postInvalidateOnAnimation();
         if(pressed!=down){
             invalidateSelf();
             pressed=down;
@@ -104,6 +114,12 @@ final class DGramLiquidBar extends LayerDrawable {
         invalidateSelf();
     }
     @Override public void draw(Canvas canvas){
+        if(flat){
+            float inset=Math.max(0,host.getPaddingTop()-org.telegram.messenger.AndroidUtilities.dp(4));
+            fallbackPaint.setColor(flatColor);
+            canvas.drawRoundRect(inset,inset,host.getWidth()-inset,host.getHeight()-inset,flatRadius,flatRadius,fallbackPaint);
+            return;
+        }
         float height=host.getHeight()-host.getPaddingTop()-host.getPaddingBottom();
         if(!enabled || Float.isNaN(center) || height<=0 || host.getWidth()<=0){
             super.draw(canvas);
@@ -135,7 +151,9 @@ final class DGramLiquidBar extends LayerDrawable {
                 failed=true;
             }
         }
-        if(!rendered)super.draw(canvas);
+        if(!rendered){
+            super.draw(canvas);
+        }
         if(lastHeight!=host.getHeight()){
             lastHeight=host.getHeight();
             fill.setShader(new LinearGradient(0,host.getPaddingTop(),0,y+height*.5f,

@@ -126,7 +126,9 @@ final class DGramStudio extends RosePage {
         });
         slider(glass,"Переходы, мс",80,450,DGramPalette.setting("speed",210),v->prefs.edit().putInt("dgram.speed",v).apply());
         LinearLayout optics=card("Капля на панели вкладок");
-        if(android.os.Build.VERSION.SDK_INT<33)row(optics,"Облегчённый режим","Для оптической линзы нужен Android 13 или новее.",null,null);
+        if(android.os.Build.VERSION.SDK_INT<31)row(optics,"Сплошной фон","Динамическая панель доступна с Android 12. Остальные настройки сохраняются.",null,null);
+        else if(android.os.Build.VERSION.SDK_INT<33)row(optics,"Облегчённый режим","Для оптической линзы нужен Android 13 или новее.",null,null);
+        else if(!enabled || DGramPalette.economy())row(optics,"Эффекты приостановлены","Включите Liquid Glass и выключите экономию ресурсов, чтобы увидеть изменения.",null,null);
         if(android.os.Build.VERSION.SDK_INT>=33){
             effect(optics,"Дополнительное размытие","blur",44);
             effect(optics,"Преломление","refraction",56);

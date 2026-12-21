@@ -333,6 +333,11 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         roseSlop=android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop();
         refreshRose();
     }
+    boolean skipBackdropCapture(){return liquid!=null && liquid.flat();}
+    private boolean allowPanelMotion(){
+        return !skipBackdropCapture() && org.telegram.messenger.SharedConfig.animationsEnabled()
+            && (!DGramPalette.active() || DGramPalette.setting("spring",52)>0);
+    }
     void refreshRose(){
         if(liquid!=null)liquid.configure(Theme.getColor(Theme.key_glass_tabSelected,resourcesProvider));
         invalidate();
@@ -340,6 +345,11 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     @Override protected void onAttachedToWindow(){super.onAttachedToWindow();refreshRose();}
     @Override protected void onDetachedFromWindow(){
         roseDragging=roseDown=false;
+        selectedTabPositionX.cancel();
+        selectedTabPositionOffsetX.cancel();
+        AndroidUtilities.cancelRunOnUIThread(restoreDrawSelector);
+        isInLongPress=false;
+        setSkipDrawSelector(false);
         if(liquid!=null)liquid.release();
         super.onDetachedFromWindow();
     }
@@ -447,7 +457,8 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             if (selected != null) {
                 animatedLongSelectedViewCenterX = selected.getX() + selected.getWidth() / 2f;
                 animatedLongSelectedViewOffsetX = animatedLongSelectedViewCenterX - x;
-                selectedTabPositionOffsetX.animateToFinalPosition(0);
+                if(allowPanelMotion())selectedTabPositionOffsetX.animateToFinalPosition(0);
+                else animatedLongSelectedViewOffsetX=0;
                 if (selected != found && found != null) {
                     found.performClick();
                 }
@@ -468,7 +479,8 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                 final float vw = found.getWidth();
                 final float cx = found.getX() + vw / 2f;
                 if (lastLongSelectedViewWidth != vw || lastLongSelectedViewCenterX != cx) {
-                    selectedTabPositionX.animateToFinalPosition(cx);
+                    if(allowPanelMotion())selectedTabPositionX.animateToFinalPosition(cx);
+                    else animatedLongSelectedViewCenterX=cx;
                 }
             }
         }
@@ -557,7 +569,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         }
 
         private void longTouchStart() {
-            animatorIsScaled.setValue(true, true);
+            if(allowPanelMotion())animatorIsScaled.setValue(true, true);
 
             /*
             if (!scaleX.isRunning()) {
@@ -570,7 +582,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         }
 
         private void longTouchEnd() {
-            animatorIsScaled.setValue(false, true);
+            animatorIsScaled.setValue(false,allowPanelMotion());
 
             /*
             if (!scaleX.isRunning()) {

@@ -1420,7 +1420,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     @Nullable
     private GlassSourceRenderNode getActiveTabSource() {
         final GlassSettings settings = GlassEngine.getCurrentGlassSettings();
-        if (!settings.isBlurEnabled || (DGramPalette.active() && DGramPalette.glassStrength()==0)) {
+        if (!settings.isBlurEnabled || (tabsView!=null && tabsView.skipBackdropCapture())) {
             return null;
         }
         return settings.isLiquidGlassEnabled && Build.VERSION.SDK_INT >= 33 ? iBlur3SourceTabGlass : iBlur3SourceTabFrosted;
@@ -1454,7 +1454,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             if (view == null || view.getWidth() <= 0 || !(fragment instanceof TabFragmentDelegate)) {
                 continue;
             }
-            if (top >= view.getHeight()) {
+            if ((tabsView!=null && tabsView.skipBackdropCapture()) || top >= view.getHeight()) {
                 fragment.setParentGlass(null, null);
             } else {
                 tabsCapturePosition.set(0, top - dp(1), view.getWidth(), bottom + dp(1));

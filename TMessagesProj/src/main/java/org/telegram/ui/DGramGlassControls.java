@@ -46,7 +46,7 @@ final class DGramGlassControls {
         StateListDrawable states=new StateListDrawable();
         states.addState(new int[]{android.R.attr.state_pressed},pebble(true,accent,strength));
         states.addState(new int[0],pebble(false,accent,strength));
-        if(org.telegram.messenger.SharedConfig.animationsEnabled()){
+        if(org.telegram.messenger.SharedConfig.animationsEnabled() && DGramPalette.setting("spring",52)>0){
             states.setEnterFadeDuration(85);
             states.setExitFadeDuration(90);
         }
@@ -94,7 +94,7 @@ final class DGramGlassControls {
         bar.setProgressDrawable(track);
         bar.setThumb(thumb(accent,intensity));
         bar.setThumbOffset(dp(15));
-        bar.setMinHeight(dp(48));
+        bar.setMinimumHeight(dp(48));
         bar.setPadding(dp(19),0,dp(19),0);
     }
 }
