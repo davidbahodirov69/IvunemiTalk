@@ -19,6 +19,7 @@ final class DGramVaultIndex {
     private final SharedPreferences prefs;
     private final SecretKey key;
     final JSONObject names,folders;
+    final java.util.ArrayList<String> order=new java.util.ArrayList<>();
     String selected = "*";
     DGramVaultIndex(SharedPreferences prefs,long user) throws Exception {
         if(user==0)throw new IllegalStateException();
@@ -43,6 +44,16 @@ final class DGramVaultIndex {
         cipher.updateAAD(alias.getBytes(StandardCharsets.UTF_8));
         JSONObject json=new JSONObject(new String(cipher.doFinal(bytes,12,bytes.length-12),StandardCharsets.UTF_8));
         names=json.getJSONObject("names");folders=json.getJSONObject("folders");
+        org.json.JSONArray saved=json.optJSONArray("order");
+        if(saved!=null)for(int i=0;i<saved.length();i++){
+            String id=saved.optString(i);
+            if(names.has(id) && !order.contains(id))order.add(id);
+        }
+        java.util.Iterator<String> keys=names.keys();
+        while(keys.hasNext()){
+            String id=keys.next();
+            if(!order.contains(id))order.add(id);
+        }
         String last=json.optString("selected","*");
         if(last.isEmpty() || names.has(last)) selected=last;
     }
@@ -52,7 +63,7 @@ final class DGramVaultIndex {
         cipher.updateAAD(alias.getBytes(StandardCharsets.UTF_8));
         byte[] nonce=cipher.getIV();
         if(nonce.length!=12)throw new IllegalStateException();
-        byte[] payload=cipher.doFinal(new JSONObject().put("names",names).put("folders",folders).put("selected",selected).toString().getBytes(StandardCharsets.UTF_8));
+        byte[] payload=cipher.doFinal(new JSONObject().put("names",names).put("folders",folders).put("selected",selected).put("order",new org.json.JSONArray(order)).toString().getBytes(StandardCharsets.UTF_8));
         byte[] result=Arrays.copyOf(nonce,nonce.length+payload.length);
         System.arraycopy(payload,0,result,nonce.length,payload.length);
         editor.putString(alias,Base64.encodeToString(result,Base64.NO_WRAP));

@@ -1,6 +1,7 @@
 package org.telegram.ui;
 
 import android.content.SharedPreferences;
+import static org.telegram.messenger.AndroidUtilities.dp;
 import android.os.Bundle;
 import android.view.View;
 import org.telegram.messenger.DialogObject;
@@ -99,7 +100,7 @@ public class DGramVaultActivity extends RosePage {
     static int seconds(){return MessagesController.getGlobalMainSettings().getInt("dgram.vault.timeout",60);}
     private boolean valid(){return user!=0 && user==UserConfig.getInstance(currentAccount).getClientUserId() &&
         currentAccount==UserConfig.selectedAccount && !SharedConfig.passcodeHash.isEmpty();}
-    @Override String title(){return "Скрытые чаты";}
+    @Override String title(){return "Скрытые папки";}
     @Override public void onResume(){
         super.onResume();
         if(!valid()){finishFragment(false);return;}
@@ -123,6 +124,49 @@ public class DGramVaultActivity extends RosePage {
         body.removeAllViews();
         if(!valid())return;
         if(index==null)try{index=new DGramVaultIndex(MessagesController.getMainSettings(currentAccount),user);folder=index.selected;}catch(Exception e){error();}
+        if(index!=null){
+            HorizontalScrollView scroller=new HorizontalScrollView(body.getContext());
+            scroller.setHorizontalScrollBarEnabled(false);
+            LinearLayout tabs=new LinearLayout(body.getContext());
+            scroller.addView(tabs,-2,-2);
+            body.addView(scroller,-1,-2);
+            tab(tabs,"*","Все");
+            for(String id:index.order)tab(tabs,id,index.names.optString(id));
+            tab(tabs,"","Без папки");
+            TextView plus=label("＋",22,accent,true);
+            plus.setGravity(android.view.Gravity.CENTER);
+            plus.setContentDescription("Создать скрытую папку");
+            plus.setOnClickListener(v->createFolder());
+            tabs.addView(plus,dp(48),dp(48));
+        }
+        LinearLayout chats=card(null);
+        EditText search=new EditText(body.getContext());
+        search.setHint("Поиск в скрытых чатах");
+        search.setHintTextColor(muted);
+        search.setTextColor(ink);
+        search.setSingleLine();
+        search.setSaveEnabled(false);
+        search.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        if(android.os.Build.VERSION.SDK_INT>=26)search.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        search.setPadding(dp(16),dp(12),dp(16),dp(12));
+        chats.addView(search,-1,-2);
+        LinearLayout results=column(body.getContext());
+        chats.addView(results,-1,-2);
+        search.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence value,int start,int count,int after){}
+            public void onTextChanged(CharSequence value,int start,int before,int count){}
+            public void afterTextChanged(android.text.Editable value){renderHidden(results,value.toString());}
+        });
+        renderHidden(results,"");
+        if(index!=null)row(chats,"Добавить чат",null,null,this::add);
+        if(index!=null && index.names.has(folder)){
+            LinearLayout group=card("Управление папкой");
+            row(group,"Переименовать",null,null,()->editFolder(folder));
+            int at=index.order.indexOf(folder);
+            if(at>0)row(group,"Переместить влево",null,null,()->moveFolder(-1));
+            if(at>=0 && at+1<index.order.size())row(group,"Переместить вправо",null,null,()->moveFolder(1));
+            row(group,"Удалить папку","Чаты останутся в Vault",null,()->removeFolder(folder));
+        }
         LinearLayout top=card("DGram Vault");
         row(top,"Заблокировать сейчас","При выходе из приложения блокировка немедленная",null,()->finishFragment(false));
         row(top,"Блокировка при бездействии",seconds()+" с",null,()->{
@@ -134,28 +178,47 @@ public class DGramVaultActivity extends RosePage {
             }).create());
         });
         row(top,"Только на этом устройстве","Vault скрывает чаты только в DGram на этом устройстве. В других клиентах они видны. Vault не шифрует всю базу Telegram отдельно.",null,null);
-        if(index!=null){
-            LinearLayout group=card("Защищённые папки");
-            row(group,("*".equals(folder)?"✓  ":"")+"Все",null,null,()->selectFolder("*"));
-            row(group,(folder.isEmpty()?"✓  ":"")+"Без папки",null,null,()->selectFolder(""));
-            java.util.Iterator<String> it=index.names.keys();
-            while(it.hasNext()){
-                String f=it.next();
-                row(group,(folder.equals(f)?"✓  ":"")+index.names.optString(f),null,null,()->selectFolder(f));
-            }
-            if(index.names.has(folder)){
-                row(group,"Переименовать папку",null,null,()->editFolder(folder));
-                row(group,"Удалить папку","Чаты останутся в Vault",null,()->removeFolder(folder));
-            }
-            row(group,"＋  Создать папку",null,null,this::createFolder);
+    }
+    private void tab(LinearLayout tabs,String id,String name){
+        boolean selected=id.equals(folder);
+        TextView view=label(name,16,selected?ink:muted,selected);
+        view.setSelected(selected);
+        view.setPadding(dp(15),dp(12),dp(15),dp(12));
+        view.setMinimumHeight(dp(48));
+        view.setGravity(android.view.Gravity.CENTER);
+        view.setOnClickListener(v->selectFolder(id));
+        tabs.addView(view,-2,-2);
+        if(selected){
+            android.graphics.drawable.GradientDrawable bar=new android.graphics.drawable.GradientDrawable();
+            bar.setColor(accent);
+            bar.setCornerRadius(dp(2));
+            android.graphics.drawable.LayerDrawable layer=new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{bar});
+            view.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+                layer.setLayerInset(0,dp(6),Math.max(0,b-t-dp(3)),dp(6),0);
+                v.setBackground(layer);
+            });
+            view.post(()->{if(view.isAttachedToWindow())view.requestRectangleOnScreen(new android.graphics.Rect(0,0,view.getWidth(),view.getHeight()),true);});
         }
-        LinearLayout chats=card(index==null || "*".equals(folder)?"Все скрытые чаты":folder.isEmpty()?"Без папки":index.names.optString(folder));
-        if(index!=null)row(chats,"＋  Добавить чат",null,null,this::add);
+    }
+    private void moveFolder(int delta){
+        if(!canEdit())return;
+        int at=index.order.indexOf(folder),next=at+delta;
+        if(at<0 || next<0 || next>=index.order.size())return;
+        Collections.swap(index.order,at,next);
+        selectFolder(folder);
+    }
+    private void renderHidden(LinearLayout results,String raw){
+        results.removeAllViews();
+        if(!valid() || SharedConfig.appLocked || SharedConfig.isWaitingForPasscodeEnter)return;
+        String q=raw.trim().toLowerCase(java.util.Locale.ROOT);
         for(String value:ids(currentAccount)){
             if(index!=null && !"*".equals(folder) && !location(value).equals(folder))continue;
-            long id=Long.parseLong(value);
-            row(chats,title(id),null,null,()->options(id));
+            long did=Long.parseLong(value);
+            String name=title(did);
+            if(!q.isEmpty() && !name.toLowerCase(java.util.Locale.ROOT).contains(q))continue;
+            row(results,name,null,null,()->options(did));
         }
+        if(results.getChildCount()==0)row(results,q.isEmpty()?"Нет скрытых чатов":"Ничего не найдено",null,null,null);
     }
     private boolean canEdit(){
         return valid() && index!=null && !SharedConfig.appLocked && !SharedConfig.isWaitingForPasscodeEnter;
@@ -180,6 +243,7 @@ public class DGramVaultActivity extends RosePage {
                 for(String value:ids(currentAccount))
                     if(id.equals(location(value)))index.folders.remove(value);
                 index.names.remove(id);
+                index.order.remove(id);
                 selectFolder("");
             }).setNegativeButton("Отмена",null).create());
     }
@@ -195,6 +259,7 @@ public class DGramVaultActivity extends RosePage {
                 try{
                     String f=existing==null?java.util.UUID.randomUUID().toString():existing;
                     index.names.put(f,name);
+                    if(existing==null)index.order.add(f);
                     selectFolder(f);
                 }catch(Exception e){index=null;folder="";populate();}
             }).setNegativeButton("Отмена",null).create());
@@ -234,12 +299,11 @@ public class DGramVaultActivity extends RosePage {
     private void options(long did){
         showDialog(new AlertDialog.Builder(getParentActivity()).setTitle(title(did)).setItems(
             index==null?new String[]{"Открыть","Вернуть в список чатов"}:new String[]{"Открыть","Вернуть в список чатов","Переместить"},(dialog,i)->{
-                if(!valid())return;
+                if(!valid() || SharedConfig.appLocked || SharedConfig.isWaitingForPasscodeEnter || !hidden(currentAccount,did))return;
                 if(i==2){
                     ArrayList<String> keys=new ArrayList<>(),labels=new ArrayList<>();
                     keys.add("");labels.add("Без папки");
-                    java.util.Iterator<String> it=index.names.keys();
-                    while(it.hasNext()){String f=it.next();keys.add(f);labels.add(index.names.optString(f));}
+                    for(String f:index.order){keys.add(f);labels.add(index.names.optString(f));}
                     showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Переместить в").setItems(labels.toArray(new String[0]),(d,j)->{folder=keys.get(j);setHidden(did,true);}).create());return;
                 }
                 if (i == 1) { setHidden(did, false); return; }
