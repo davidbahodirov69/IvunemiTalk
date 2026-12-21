@@ -126,6 +126,13 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
     private float animationTranslationY;
     private float pinchStartDistance;
     private float zoomProgress;
+    private float pinchOrigin;
+    private boolean holdZoom;
+    private void resetPinchState() {
+        if (zoomResetAnimator != null) zoomResetAnimator.cancel();
+        pinchZoomActive = false;
+        pinchOrigin = zoomProgress = 0f;
+    }
     private int zoomPointerId1 = -1;
     private int zoomPointerId2 = -1;
 
@@ -428,6 +435,8 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         showInitialPlaceholder();
         upload = new TelegramRoundVideoUpload(currentAccount, secretChat);
         RoundVideoSession.FrameRate captureFps = selectRecordingSizeAndRate();
+        resetPinchState();
+        holdZoom = org.telegram.ui.DGramMedia.holdZoom();
         session = new RoundVideoSession.Builder(getContext(), textureView)
                 .setOutputDirectory(new File(ApplicationLoader.getFilesDirFixed(), "cache"))
                 .setInitialFacing(org.telegram.ui.DGramMedia.initialCamera())
@@ -807,6 +816,10 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         public void onCameraCapabilitiesChanged(
                 @NonNull RoundVideoSession.CameraCapabilities cameraCapabilities
         ) {
+            if (capabilities != null && capabilities.getActiveFacing() != cameraCapabilities.getActiveFacing()) {
+                resetPinchState();
+                if (holdZoom && session != null) session.setZoom(0f);
+            }
             capabilities = cameraCapabilities;
             if (cameraCapabilities.getActiveFacing() != null) {
                 if(org.telegram.ui.DGramMedia.rememberCamera())SharedSettings.roundVideoLastCamera.set(cameraCapabilities.getActiveFacing());
@@ -1116,7 +1129,7 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
             zoomPointerId2 = event.getPointerId(1);
             pinchStartDistance = pointerDistance(event, 0, 1);
             pinchZoomActive = pinchStartDistance > 0f;
-            zoomProgress = 0f;
+            pinchOrigin = holdZoom ? zoomProgress : 0f;
             return true;
         }
         if (event.getActionMasked() == MotionEvent.ACTION_MOVE && pinchZoomActive) {
@@ -1132,6 +1145,10 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
                     : capabilities.getMaximumZoomRatio();
             float requestedZoomRatio = 1f
                     + Math.max(0f, scale - 1f) / ZOOM_GESTURE_EFFORT;
+            if (holdZoom) {
+                float initialRatio = 1f + pinchOrigin * (maximumZoomRatio - 1f);
+                requestedZoomRatio = scale < 1f ? initialRatio * scale : initialRatio * requestedZoomRatio;
+            }
             zoomProgress = maximumZoomRatio <= 1f
                     ? 0f
                     : clamp(
@@ -1169,7 +1186,7 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         pinchZoomActive = false;
         zoomPointerId1 = -1;
         zoomPointerId2 = -1;
-        animateZoomReset();
+        if (!holdZoom) animateZoomReset();
     }
 
     private void animateZoomReset() {
@@ -1193,7 +1210,8 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
             if (Float.isNaN(previousWindowBrightness)) {
                 previousWindowBrightness = attributes.screenBrightness;
             }
-            attributes.screenBrightness = 1f;
+            flashViews.setWarmth(org.telegram.ui.DGramMedia.screenTone());
+            attributes.screenBrightness = org.telegram.ui.DGramMedia.screenLight();
             flashViews.flashIn(null);
         } else {
             if (!Float.isNaN(previousWindowBrightness)) {

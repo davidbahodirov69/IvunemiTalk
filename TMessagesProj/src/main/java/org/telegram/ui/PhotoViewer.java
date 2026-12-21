@@ -18948,6 +18948,9 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         if (lastTitle != null) {
             closeCaptionEnter(true);
         }
+        if (videoPlayer != null && isPlaying && !allowLoopingOnPause() && DGramSettingsActivity.flag("pauseVideo", false)) {
+            videoPlayer.pause();
+        }
         if (videoPlayer != null && playerLooping) {
             videoPlayer.setLooping(allowLoopingOnPause());
         }
@@ -24102,7 +24105,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         @Override
         public boolean dispatchKeyEvent(KeyEvent event) {
             int keyCode = event.getKeyCode();
-            if (!muteVideo && sendPhotoType != SELECT_TYPE_AVATAR && isCurrentVideo && videoPlayer != null && event.getRepeatCount() == 0 && event.getAction() == KeyEvent.ACTION_DOWN && (event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_UP || event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_DOWN)) {
+            if (!muteVideo && sendPhotoType != SELECT_TYPE_AVATAR && isCurrentVideo && videoPlayer != null && event.getRepeatCount() == 0 && event.getAction() == KeyEvent.ACTION_DOWN && (event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_UP || event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_DOWN) && DGramSettingsActivity.flag("volumeKeys", true)) {
                 videoPlayer.setVolume(1.0f);
             }
             return super.dispatchKeyEvent(event);

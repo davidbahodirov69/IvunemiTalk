@@ -9,6 +9,21 @@ import org.telegram.ui.ActionBar.AlertDialog;
 public final class DGramMedia extends RosePage {
     private static final String[] CAMERA={"Последняя использованная","Фронтальная","Основная"};
     private static final String[] MIC={"Системная обработка","Микрофон","Режим распознавания речи","Без аппаратной обработки, если доступно"};
+    private static final String[] LIGHT={"100 %","75 %","50 %","25 %"};
+    private static final String[] TONE={"Нейтральный","Холодный","Тёплый"};
+    public static float screenLight(){return 1f-.25f*choice("screenLight",LIGHT);}
+    public static float screenTone(){
+        int mode=choice("screenTone",TONE);
+        return mode==0?.5f:mode==1?0f:1f;
+    }
+    public static boolean holdZoom(){return DGramSettingsActivity.flag("holdZoom",false);}
+    private void control(LinearLayout group,String title,String detail,String key,boolean initial){
+        boolean checked=DGramSettingsActivity.flag(key,initial);
+        row(group,title,detail,checked,()->{
+            MessagesController.getGlobalMainSettings().edit().putBoolean("dgram."+key,!checked).apply();
+            populate();
+        });
+    }
     private static int choice(String key,String[] options){
         int n=MessagesController.getGlobalMainSettings().getInt("dgram.record."+key,0);
         return n<0 || n>=options.length?0:n;
@@ -65,6 +80,8 @@ public final class DGramMedia extends RosePage {
     @Override void populate(){
         body.removeAllViews();
         LinearLayout player=card("Просмотр и вложения");
+        control(player,"Кнопки громкости и видео","Восстанавливать громкость плеера при нажатии. Системная громкость управляется как обычно.","volumeKeys",true);
+        control(player,"Пауза при потере фокуса","При приостановке окна видео, кроме уже открытого режима «Картинка в картинке»","pauseVideo",false);
         row(player,"Перемотка двойным нажатием",seekMillis()/1000+" с",null,()->{
             showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Шаг перемотки")
                 .setItems(new String[]{"10 с","5 с","15 с","30 с"},(d,i)->{
@@ -82,6 +99,9 @@ public final class DGramMedia extends RosePage {
         option(video,"Предел битрейта","bits",BITS," Мбит/с");
         row(video,"При сжатии","Размер имеет приоритет над пресетом. Пределы действуют при уменьшении видео в редакторе. Для оригинала отправьте файл. Итог зависит от кодека.",null,null);
         LinearLayout record=card("Запись");
+        recordingOption(record,"Яркость экрана при вспышке кружков","screenLight",LIGHT);
+        recordingOption(record,"Оттенок экранной вспышки","screenTone",TONE);
+        control(record,"Удерживать зум кружка","До смены камеры или завершения записи. Сведите пальцы для уменьшения.","holdZoom",false);
         recordingOption(record,"Начальная камера кружков","camera",CAMERA);
         if(org.telegram.messenger.MediaController.shouldUseAudioRecorderV2(currentAccount)){
             recordingOption(record,"Источник звука для голосовых","mic",MIC);
