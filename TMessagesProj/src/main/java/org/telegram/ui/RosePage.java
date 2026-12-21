@@ -89,7 +89,7 @@ abstract class RosePage extends BaseFragment {
             body.addView(t);
         }
         LinearLayout group = column(c);
-        int strength=effects?DGramPalette.setting("glass",38):0;
+        int strength=effects?DGramPalette.glassStrength():0;
         group.setBackground(new DGramFill(DGramPalette.style(1),dp(DGramPalette.setting("radius",22)),255-strength/2));
         group.setClipToOutline(true);
         group.setPadding(0,dp(3),0,dp(3));
@@ -124,7 +124,8 @@ abstract class RosePage extends BaseFragment {
         LinearLayout r=new LinearLayout(c);
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setMinimumHeight(dp(55));
-        r.setPadding(dp(16),dp(12),dp(16),dp(12));
+        int vertical=checked==null?dp(12):dp(4);
+        r.setPadding(dp(16),vertical,dp(16),vertical);
         r.setBackground(new RippleDrawable(ColorStateList.valueOf(alpha(accent,45)),null,new ColorDrawable(Color.WHITE)));
         LinearLayout copy=column(c);
         copy.addView(label(title,16,ink,true));
@@ -135,10 +136,22 @@ abstract class RosePage extends BaseFragment {
         } else {
             Switch toggle=new Switch(c);
             toggle.setChecked(checked);
-            toggle.setClickable(false);
-            toggle.setFocusable(false);
-            toggle.setThumbTintList(ColorStateList.valueOf(readable(Color.WHITE,checked?accent:panel)));
-            toggle.setTrackTintList(ColorStateList.valueOf(checked?accent:alpha(muted,110)));
+            if(!DGramGlassControls.style(toggle,accent,panel)){
+                toggle.setThumbTintList(ColorStateList.valueOf(readable(Color.WHITE,checked?accent:panel)));
+                toggle.setTrackTintList(ColorStateList.valueOf(checked?accent:alpha(muted,110)));
+            }
+            toggle.setContentDescription(title);
+            toggle.setSaveEnabled(false);
+            toggle.setMinHeight(dp(48));
+            toggle.setEnabled(action!=null);
+            if(action!=null){
+                toggle.setOnCheckedChangeListener((button,on)->{
+                    if(on!=checked){
+                        button.setChecked(checked);
+                        action.run();
+                    }
+                });
+            }
             r.addView(toggle);
         }
         if(action!=null) r.setOnClickListener(v->action.run());

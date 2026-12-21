@@ -147,7 +147,7 @@ public class DGramSettingsActivity extends RosePage {
             showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Счётчик чатов")
                 .setItems(counters,(d,i)->{prefs().edit().putInt("dgram.counterMode",i).apply();populate();}).create()));
         toggle(lock,"Скрыть подсказку контактов","Убирает знак разрешений с вкладки «Контакты»","hideContactBadge",false);
-        row(design,"DGram Studio","Палитра, градиенты, стекло и сохранённые темы",null,()->presentFragment(new DGramStudio())).setTag("HEX цвет пузырьки прозрачность интенсивность край обводка тонировка Liquid Glass капля размытие линза увеличение блики пружина преломление растяжение радиус переходы избранное импорт экспорт Black Rose");
+        row(design,"DGram Studio","Палитра, градиенты, стекло и сохранённые темы",null,()->presentFragment(new DGramStudio())).setTag("HEX цвет пузырьки прозрачность интенсивность край обводка тонировка Liquid Glass капля размытие линза увеличение блики пружина преломление растяжение переключатели ползунки радиус переходы избранное импорт экспорт Black Rose");
         row(performance,"Экономия ресурсов","Отключает подсветку панелей и волны в переписке",DGramPalette.economy(),()->{
             prefs().edit().putBoolean("dgram.economy",!DGramPalette.economy()).apply();populate();
         });

@@ -78,11 +78,12 @@ final class DGramStudio extends RosePage {
         TextView title=label(name+" · "+value,14,ink,false);title.setPadding(dp(16),dp(8),0,0);group.addView(title);
         SeekBar bar=new SeekBar(body.getContext());bar.setMax(max-min);bar.setProgress(value-min);
         bar.setContentDescription(name);
+        DGramGlassControls.style(bar,accent,panel);
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
             public void onProgressChanged(SeekBar s,int v,boolean user){if(user){title.setText(name+" · "+(min+v));changed.accept(min+v);}}
             public void onStartTrackingTouch(SeekBar s){}
             public void onStopTrackingTouch(SeekBar s){}
-        });group.addView(bar,-1,dp(42));
+        });group.addView(bar,-1,dp(48));
     }
     @Override void populate(){
         body.removeAllViews();
@@ -135,6 +136,7 @@ final class DGramStudio extends RosePage {
         effect(optics,"Пружина","spring",52);
         effect(optics,"Блики","glint",68);
         effect(optics,"Розовая подсветка","drop",72);
+        effect(optics,"Стекло переключателей и ползунков","controls",70);
         LinearLayout saved=card("Мои палитры");
         row(saved,"Сохранить палитру","Только оформление, без данных аккаунта",null,()->{
             EditText input=new EditText(body.getContext());input.setSingleLine();input.setTextColor(ink);
