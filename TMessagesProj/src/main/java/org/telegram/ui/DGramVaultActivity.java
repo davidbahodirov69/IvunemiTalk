@@ -28,6 +28,10 @@ import java.util.Set;
 public class DGramVaultActivity extends RosePage {
     private DGramVaultIndex index;
     private String folder="*";
+    private boolean unreadOnly;
+    private static boolean hasUnread(TLRPC.Dialog d){
+        return d!=null && (d.unread_count>0 || d.unread_mark);
+    }
     private final long user;
     private org.telegram.messenger.FlagSecureReason secure;
     private DGramVaultActivity(int account,long user){setCurrentAccount(account);this.user=user;}
@@ -176,6 +180,11 @@ public class DGramVaultActivity extends RosePage {
         search.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         if(android.os.Build.VERSION.SDK_INT>=26)search.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         search.setPadding(dp(16),dp(12),dp(16),dp(12));
+        row(chats,"Только непрочитанные",null,unreadOnly,()->{
+            if(!valid() || SharedConfig.appLocked || SharedConfig.isWaitingForPasscodeEnter)return;
+            unreadOnly=!unreadOnly;
+            populate();
+        });
         chats.addView(search,-1,-2);
         LinearLayout results=column(body.getContext());
         chats.addView(results,-1,-2);
@@ -254,14 +263,39 @@ public class DGramVaultActivity extends RosePage {
         results.removeAllViews();
         if(!valid() || SharedConfig.appLocked || SharedConfig.isWaitingForPasscodeEnter)return;
         String q=raw.trim().toLowerCase(java.util.Locale.ROOT);
+        ArrayList<Long> matches=new ArrayList<>();
         for(String value:ids(currentAccount)){
             if(index!=null && !"*".equals(folder) && !location(value).equals(folder))continue;
-            long did=Long.parseLong(value);
-            String name=title(did);
-            if(!q.isEmpty() && !name.toLowerCase(java.util.Locale.ROOT).contains(q))continue;
-            row(results,name,null,null,()->options(did));
+            long did;
+            try{did=Long.parseLong(value);}catch(NumberFormatException invalid){continue;}
+            if(unreadOnly && !hasUnread(getMessagesController().getDialog(did)))continue;
+            if(q.isEmpty() || title(did).toLowerCase(java.util.Locale.ROOT).contains(q))matches.add(did);
         }
-        if(results.getChildCount()==0)row(results,q.isEmpty()?"Нет скрытых чатов":"Ничего не найдено",null,null,null);
+        java.util.Collections.sort(matches,(a,b)->{
+            TLRPC.Dialog first=getMessagesController().getDialog(a),second=getMessagesController().getDialog(b);
+            int byDate=Integer.compare(second==null?0:second.last_message_date,first==null?0:first.last_message_date);
+            return byDate!=0?byDate:a.compareTo(b);
+        });
+        for(long did:matches){
+            TLRPC.Dialog d=getMessagesController().getDialog(did);
+            LinearLayout item=row(results,title(did),null,null,()->options(did));
+            if(hasUnread(d)){
+                String count=d.unread_count>0?Integer.toString(d.unread_count):"•";
+                TextView badge=label(count,13,readable(android.graphics.Color.WHITE,accent),true);
+                badge.setContentDescription(d.unread_count>0?"Непрочитанных сообщений "+count:"Отмечено непрочитанным");
+                badge.setGravity(android.view.Gravity.CENTER);
+                badge.setMinWidth(dp(26));
+                badge.setPadding(dp(7),0,dp(7),0);
+                android.graphics.drawable.GradientDrawable chip=new android.graphics.drawable.GradientDrawable();
+                chip.setColor(accent);
+                chip.setCornerRadius(dp(13));
+                badge.setBackground(chip);
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,dp(26));
+                lp.setMarginEnd(dp(10));
+                item.addView(badge,1,lp);
+            }
+        }
+        if(matches.isEmpty())row(results,!q.isEmpty()?"Ничего не найдено":unreadOnly?"Нет непрочитанных":"Нет скрытых чатов",null,null,null);
     }
     private boolean canEdit(){
         return valid() && index!=null && !SharedConfig.appLocked && !SharedConfig.isWaitingForPasscodeEnter;
