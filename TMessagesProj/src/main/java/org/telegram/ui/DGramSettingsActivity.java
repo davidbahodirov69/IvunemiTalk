@@ -130,6 +130,9 @@ public class DGramSettingsActivity extends RosePage {
         LinearLayout performance=section("Производительность");
         LinearLayout info=section("Дополнительные функции");
         row(dialogs,"Папки","Создание, название, значок, цвет и порядок",null,()->presentFragment(new DGramFolders(null)));
+        row(dialogs,"Фильтр сообщений","Локальные фразы, регистр и сворачивание текста",null,()->presentFragment(new DGramFilters(currentAccount,0)));
+        toggle(gestures,"Двойное нажатие по входящим","Быстрая реакция","doubleIn",true);
+        toggle(gestures,"Двойное нажатие по исходящим","Быстрая реакция","doubleOut",true);
         toggle(gestures,"Ответ свайпом","В переписке","swipe",true);
         toggle(gestures,"Скрывать клавиатуру при прокрутке","При ручной прокрутке сообщений","hideKeyboardOnScroll",false);
         toggle(lock,"Скрыть счётчик чатов","Убирает число непрочитанных на нижней панели","hideChatCounter",false);

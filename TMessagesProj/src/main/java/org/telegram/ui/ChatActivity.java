@@ -2023,6 +2023,7 @@ public class ChatActivity extends BaseFragment implements
             } else {
                 return;
             }
+            if(messageObject==null || !DGramSettingsActivity.flag(messageObject.isOutOwner()?"doubleOut":"doubleIn",true))return;
             if (messageObject.isSecret() || !messageObject.canSetReaction() || messageObject.isExpiredStory() || messageObject.type == MessageObject.TYPE_JOINED_CHANNEL) {
                 return;
             }
@@ -3827,6 +3828,7 @@ public class ChatActivity extends BaseFragment implements
                     roseChat.choose(ChatActivity.this::roseRedraw);
                     return;
                 }
+                if(id==0x444756 && roseChat!=null){presentFragment(new DGramFilters(currentAccount,dialog_id));return;}
                 if(id==0x444755 && roseChat!=null){roseChat.replies(chatActivityEnterView);return;}
                 if (id==0x444754) {
                     translateDGramDraft();
@@ -4522,6 +4524,8 @@ public class ChatActivity extends BaseFragment implements
             }
             if(roseChat!=null){
                 headerItem.lazilyAddSubItem(0x444753, R.drawable.msg_background, "Оформление DGram");
+                if(!isSecretChat() && !isPeerNoForwards() && !DGramVaultActivity.hidden(currentAccount,dialog_id))
+                    headerItem.lazilyAddSubItem(0x444756,R.drawable.msg_folders,"Фильтр сообщений");
                 headerItem.lazilyAddSubItem(0x444755,R.drawable.msg_edit,"Быстрые ответы DGram");
                 headerItem.lazilyAddSubItem(0x444754, R.drawable.msg_translate, "Перевести черновик");
             }

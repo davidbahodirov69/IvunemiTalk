@@ -51,18 +51,22 @@ public final class DGramIncoming {
                 }).create());
         });
     }
+    private DGramFilters.Rules filters;
     private String target;
     DGramIncoming(ChatActivity p,int a,long d){page=p;account=a;dialog=d;}
     void stop(){
-        epoch++;enabled=false;working=false;offered=false;pending.clear();recent.clear();warned=false;
+        epoch++;enabled=false;filters=null;target=null;working=false;offered=false;pending.clear();recent.clear();warned=false;
         for(ChatMessageCell c:new ArrayList<>(visible)) if(c!=null)c.roseSetCard(null);
     }
     void start(){
         stop();
-        if(!DGramLanguages.auto(account,dialog) || DialogObject.isEncryptedDialog(dialog) || page.isPeerNoForwards())return;
-        target=DGramLanguages.incoming(account,dialog);
-        if(target==null){warn("Выберите язык DGram Translate");return;}
-        enabled=true;
+        if(DialogObject.isEncryptedDialog(dialog) || page.isPeerNoForwards())return;
+        filters=new DGramFilters.Rules(account,dialog);
+        if(DGramLanguages.auto(account,dialog)){
+            target=DGramLanguages.incoming(account,dialog);
+            if(target==null)warn("Выберите язык DGram Translate");
+        }
+        enabled=target!=null || !filters.terms.isEmpty();
         for(ChatMessageCell c:new ArrayList<>(visible))if(c!=null)attach(c);
     }
     private void warn(String s){
@@ -81,6 +85,11 @@ public final class DGramIncoming {
         visible.add(c);pending.remove(c);
         MessageObject m=c.getMessageObject();
         if(!enabled || !eligible(m)) {c.roseSetCard(null);return;}
+        if(filters!=null && filters.matches(m.messageOwner.message)){
+            c.roseSetCard(new Card(c,m,null,"Текст свёрнут по вашему фильтру",false));
+            return;
+        }
+        if(target==null){c.roseSetCard(null);return;}
         pending.put(c,m);pump();
     }
     private boolean eligible(MessageObject m){
@@ -170,7 +179,7 @@ public final class DGramIncoming {
             }
             return height;
         }
-        public String action(){return both?"Только перевод":"Показать оригинал";}
+        public String action(){return both?(pair==null?"Свернуть снова":"Только перевод"):"Показать оригинал";}
         public void toggle(){both=!both;cell.invalidate();}
         public boolean touch(MotionEvent e){
             if(!valid() || layout==null)return false;
@@ -190,7 +199,7 @@ public final class DGramIncoming {
             paint.setColor(panel);
             canvas.drawRoundRect(0,dp(3),width+dp(24),height-dp(4),dp(16),dp(16),paint);
             paint.setColor(RosePage.readable(Theme.getColor(Theme.key_dialogButton),panel));
-            canvas.drawText("DGram Translate  ·  "+pair,dp(12),dp(23),paint);
+            canvas.drawText(pair==null?"Фильтр DGram":"DGram Translate  ·  "+pair,dp(12),dp(23),paint);
             canvas.drawText(action(),dp(12),height-dp(18),paint);
             body.setColor(RosePage.readable(Theme.getColor(Theme.key_dialogTextBlack),panel));
             canvas.translate(dp(12),dp(33));layout.draw(canvas);canvas.restoreToCount(save);
