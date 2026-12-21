@@ -18,6 +18,35 @@ final class DGramStudio extends RosePage {
     float[] hsv=new float[3];
     EditText hex;
     View preview,box;
+    TextView incomingSample,outgoingSample;
+    private TextView sample(LinearLayout parent, String text, int gravity){
+        TextView bubble=label(text,15,ink,false);
+        bubble.setPadding(dp(14),dp(9),dp(14),dp(9));
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-2,-2);
+        params.gravity=gravity;
+        params.setMargins(dp(10),dp(6),dp(10),dp(8));
+        parent.addView(bubble,params);
+        return bubble;
+    }
+    private DGramStyle sampleStyle(int index){
+        return selected==index && draft!=null ? draft : DGramPalette.style(index);
+    }
+    private void redrawSamples(){
+        DGramStyle in=sampleStyle(6),out=sampleStyle(3);
+        incomingSample.setBackground(new DGramFill(in,dp(16),255));
+        outgoingSample.setBackground(new DGramFill(out,dp(16),255));
+        incomingSample.setTextColor(readable(Color.parseColor(sampleStyle(4).colors[0]),Color.parseColor(in.colors[0])));
+        outgoingSample.setTextColor(readable(Color.WHITE,Color.parseColor(out.colors[0])));
+        ((View)incomingSample.getParent()).setBackground(new DGramFill(sampleStyle(0),dp(16),255));
+    }
+    private void chatPreview(){
+        LinearLayout area=card("Предпросмотр чата");
+        LinearLayout messages=column(body.getContext());
+        area.addView(messages,-1,-2);
+        incomingSample=sample(messages,"Входящее сообщение",Gravity.START);
+        outgoingSample=sample(messages,"Исходящее сообщение",Gravity.END);
+        redrawSamples();
+    }
     boolean updating;
     @Override String title(){return "DGram Studio";}
     private void apply(){
@@ -53,6 +82,7 @@ final class DGramStudio extends RosePage {
     }
     @Override void populate(){
         body.removeAllViews();
+        chatPreview();
         if(selected>=0){editor();return;}
         LinearLayout palette=card("Палитра");
         for(int i=0;i<9;i++){
@@ -107,6 +137,7 @@ final class DGramStudio extends RosePage {
         if(rewrite){
             updating=true;hex.setText(draft.colors[point]);hex.setSelection(hex.length());updating=false;
         }
+        redrawSamples();
         box.invalidate();
         preview.setBackground(new DGramFill(draft,dp(15),255));
     }

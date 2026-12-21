@@ -3676,6 +3676,9 @@ public class ChatActivity extends BaseFragment implements
                     return ColorUtils.setAlphaComponent(getThemedColor(Theme.key_chat_messagePanelBackground), 255);
                 }
 
+                if (DGramPalette.active() && (themeDelegate == null || themeDelegate.isDark())) {
+                    return DGramPalette.glassTint(getThemedColor(Theme.key_chat_messagePanelBackground));
+                }
                 final boolean isThemeLight = themeDelegate != null && !themeDelegate.isDark();
                 if (isThemeLight) {
                     return ColorUtils.setAlphaComponent(super.getBackgroundColor(), 216);
@@ -3685,6 +3688,8 @@ public class ChatActivity extends BaseFragment implements
 
             @Override
             public int getStrokeColorTop() {
+                if (DGramPalette.active() && DGramPalette.glassStrength()>0 && themeDelegate!=null && themeDelegate.isDark())
+                    return 0x49FFFFFF;
                 final int c = super.getStrokeColorTop();
                 // [INPUT-RIM-SOFT] user 11-24: Night — the input field's top edge softer (16 % → 9 % white)
                 return c != 0 && themeDelegate != null && themeDelegate.isDark() ? 0x16FFFFFF : c;
