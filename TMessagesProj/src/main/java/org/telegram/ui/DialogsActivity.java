@@ -7078,6 +7078,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     public void onResume() {
         super.onResume();
         if (passcodeItem != null && dgramHome()) checkUi_itemPasscodeVisibility();
+        if (dgramHome() && dialogStoriesCell!=null)updateStoriesVisibility(false);
         positionDGramButtons();
         if (filterTabsView != null && !onlySelect && roseRevision != DGramFolders.revision(currentAccount)) {
             roseRevision = DGramFolders.revision(currentAccount);
@@ -12769,6 +12770,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             onlySelfStories = getStoriesController().hasOnlySelfStories();
         }
 
+        if(dgramHome() && DGramSettingsActivity.flag("hideStories",false)){
+            onlySelfStories=false;
+            newVisibility=false;
+        }
         hasOnlySlefStories = onlySelfStories;
 
         boolean oldStoriesCellVisibility = dialogStoriesCellVisible;

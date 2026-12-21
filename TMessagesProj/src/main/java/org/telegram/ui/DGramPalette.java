@@ -22,7 +22,7 @@ public final class DGramPalette {
     static void reset() {
         SharedPreferences.Editor editor = MessagesController.getGlobalMainSettings().edit();
         for (String key : KEYS) editor.remove("dgram.palette." + key).remove("dgram.style."+key);
-        editor.remove("dgram.glassOpacity").remove("dgram.glass").remove("dgram.radius").remove("dgram.speed");
+        editor.remove("dgram.rim").remove("dgram.glassOpacity").remove("dgram.glass").remove("dgram.radius").remove("dgram.speed");
         editor.apply();
     }
     static DGramStyle style(int i){
@@ -39,6 +39,12 @@ public final class DGramPalette {
     }
     public static int glassStrength(){
         return economy() || android.os.Build.VERSION.SDK_INT<31 ? 0 : Math.min(100,Math.max(0,setting("glass",38)));
+    }
+    public static int rimMode(){return Math.max(0,Math.min(2,setting("rim",0)));}
+    public static int rim(boolean top){
+        if(glassStrength()==0 || rimMode()==2)return 0;
+        if(rimMode()==1)return 0x34FFFFFF;
+        return top?0x50FFFFFF:0x20FFCADD;
     }
     public static int glassTint(int base){
         int amount=glassStrength();

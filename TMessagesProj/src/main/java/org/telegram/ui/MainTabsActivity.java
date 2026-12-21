@@ -478,8 +478,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             return;
         }
 
-        final int unreadCount = DGramFolders.badge(currentAccount,null,MessagesStorage.getInstance(currentAccount).getMainUnreadCount());
-        if (unreadCount > 0 && !DGramSettingsActivity.flag("hideChatCounter",false)) {
+        int mode=DGramSettingsActivity.counterMode();
+        final int unreadCount = mode==2 ? 0 : mode==1 ? DGramFolders.unmutedBadge(currentAccount)
+            : DGramFolders.badge(currentAccount,null,MessagesStorage.getInstance(currentAccount).getMainUnreadCount());
+        if (unreadCount > 0) {
             final String unreadCountFmt = LocaleController.formatNumber(unreadCount, ',');
             tabs[INDEX_CHATS].setCounter(unreadCountFmt, false, animated);
         } else {

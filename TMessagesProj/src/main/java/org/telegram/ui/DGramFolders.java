@@ -135,6 +135,10 @@ public final class DGramFolders extends RosePage implements NotificationCenter.N
     }
     // High word: loaded chats, low word: unread chats. Never persist membership.
     private static long stats(int currentAccount,MessagesController.DialogFilter f){
+        return stats(currentAccount,f,false);
+    }
+    static int unmutedBadge(int account){return (int)stats(account,null,true);}
+    private static long stats(int currentAccount,MessagesController.DialogFilter f,boolean onlyUnmuted){
         int total=0,unread=0;
         // Telegram only populates f.dialogs for the active filters. Never switch
         // filters or sort the global list just to compute a badge.
@@ -157,7 +161,7 @@ public final class DGramFolders extends RosePage implements NotificationCenter.N
             }
             if(f!=null && !f.isDefault() && !f.includesDialog(instance,id,d))continue;
             total++;
-            if(controller.isDialogUnreadForList(d)) unread++;
+            if(controller.isDialogUnreadForList(d) && (!onlyUnmuted || !controller.isDialogMuted(d.id,0))) unread++;
         }
         return ((long)total<<32) | (unread & 0xffffffffL);
     }

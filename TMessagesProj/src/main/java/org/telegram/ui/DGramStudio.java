@@ -100,12 +100,16 @@ final class DGramStudio extends RosePage {
         row(card("Пресеты"),"Black Rose","Прежняя палитра DGram",null,
             () -> restore(DGramPalette.blackRosePreset()));
         LinearLayout glass=card("Панели DGram");
+        String[] outline={"Мягкий блик","Ровная линия","Без обводки"};
+        row(glass,"Край стекла",outline[DGramPalette.rimMode()],null,()->
+            showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Край стекла")
+                .setItems(outline,(d,i)->{prefs.edit().putInt("dgram.rim",i).apply();populate();}).create()));
         slider(glass,"Интенсивность стекла",0,100,DGramPalette.setting("glass",38),v->{
-            prefs.edit().putInt("dgram.glass",v).apply();glass.setBackgroundColor(DGramPalette.glassTint(panel));
+            prefs.edit().putInt("dgram.glass",v).apply();glass.setBackground(new DGramFill(DGramPalette.style(1),dp(DGramPalette.setting("radius",22)),Color.alpha(DGramPalette.glassTint(panel))));
         });
         slider(glass,"Плотность тонировки",0,100,DGramPalette.setting("glassOpacity",68),v->{
             prefs.edit().putInt("dgram.glassOpacity",v).apply();
-            glass.setBackgroundColor(DGramPalette.glassTint(panel));
+            glass.setBackground(new DGramFill(DGramPalette.style(1),dp(DGramPalette.setting("radius",22)),Color.alpha(DGramPalette.glassTint(panel))));
         });
         slider(glass,"Радиус",0,36,DGramPalette.setting("radius",22),v->{
             prefs.edit().putInt("dgram.radius",v).apply();glass.setBackground(new DGramFill(DGramPalette.style(1),dp(v),255));

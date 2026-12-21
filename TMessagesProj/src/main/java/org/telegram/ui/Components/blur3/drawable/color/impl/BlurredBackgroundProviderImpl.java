@@ -22,8 +22,8 @@ public class BlurredBackgroundProviderImpl {
         if (org.telegram.ui.DGramPalette.active()) {
             return new BlurredBackgroundProviderBuilder(resourcesProvider)
                 .setBackgroundColor((r, dark) -> org.telegram.ui.DGramPalette.glassTint(Theme.getColor(Theme.key_windowBackgroundGray,r)))
-                .setStrokeColorTop(0x50FFFFFF,0x50FFFFFF)
-                .setStrokeColorBottom(0x20FFCADD,0x20FFCADD)
+                .setStrokeColorTop((r,dark)->org.telegram.ui.DGramPalette.rim(true))
+                .setStrokeColorBottom((r,dark)->org.telegram.ui.DGramPalette.rim(false))
                 .setShadowColor(0x40000000,0x40000000)
                 .setShadowLayer(dpf2(4),0,dpf2(1))
                 .setStrokeWidth(dpf2(.8f),dpf2(.5f)).build();

@@ -99,6 +99,10 @@ public class DGramSettingsActivity extends RosePage {
         empty.setVisibility(visible==0?android.view.View.VISIBLE:android.view.View.GONE);
     }
     private android.widget.TextView empty;
+    static int counterMode(){
+        int mode=prefs().getInt("dgram.counterMode",flag("hideChatCounter",false)?2:0);
+        return mode>=0 && mode<3?mode:0;
+    }
     static boolean flag(String name,boolean fallback){return prefs().getBoolean("dgram."+name,fallback);}
     private void toggle(LinearLayout group,String label,String hint,String key,boolean fallback){
         boolean checked=flag(key,fallback);
@@ -135,7 +139,11 @@ public class DGramSettingsActivity extends RosePage {
         toggle(gestures,"Двойное нажатие по исходящим","Быстрая реакция","doubleOut",true);
         toggle(gestures,"Ответ свайпом","В переписке","swipe",true);
         toggle(gestures,"Скрывать клавиатуру при прокрутке","При ручной прокрутке сообщений","hideKeyboardOnScroll",false);
-        toggle(lock,"Скрыть счётчик чатов","Убирает число непрочитанных на нижней панели","hideChatCounter",false);
+        toggle(dialogs,"Скрыть истории","Только над списком чатов. Запись остаётся в меню.","hideStories",false);
+        String[] counters={"Все чаты","Только с включёнными уведомлениями","Скрыть"};
+        row(lock,"Счётчик непрочитанных на панели",counters[counterMode()],null,()->
+            showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Счётчик чатов")
+                .setItems(counters,(d,i)->{prefs().edit().putInt("dgram.counterMode",i).apply();populate();}).create()));
         toggle(lock,"Скрыть подсказку контактов","Убирает знак разрешений с вкладки «Контакты»","hideContactBadge",false);
         row(design,"DGram Studio","Палитра, градиенты, стекло и сохранённые темы",null,()->presentFragment(new DGramStudio())).setTag("HEX цвет пузырьки прозрачность интенсивность Liquid Glass радиус переходы избранное импорт экспорт Black Rose");
         row(performance,"Экономия ресурсов","Отключает подсветку панелей и волны в переписке",DGramPalette.economy(),()->{
