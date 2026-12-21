@@ -104,7 +104,7 @@ public class DGramSettingsActivity extends RosePage {
         int mode=prefs().getInt("dgram.counterMode",flag("hideChatCounter",false)?2:0);
         return mode>=0 && mode<3?mode:0;
     }
-    static boolean flag(String name,boolean fallback){return prefs().getBoolean("dgram."+name,fallback);}
+    public static boolean flag(String name,boolean fallback){return prefs().getBoolean("dgram."+name,fallback);}
     private void toggle(LinearLayout group,String label,String hint,String key,boolean fallback){
         boolean checked=flag(key,fallback);
         row(group,label,hint,checked,()->{prefs().edit().putBoolean("dgram."+key,!checked).apply();populate();});
@@ -125,8 +125,13 @@ public class DGramSettingsActivity extends RosePage {
         empty=label("Настройки не найдены",15,muted,false);
         body.addView(empty);
         LinearLayout design=section("Внешний вид");
+        toggle(design,"Только значки вкладок","Скрывает подписи нижней панели","iconsOnly",false);
+        toggle(design,"Разделители DGram","Линии между строками настроек DGram","dividers",true);
+        toggle(design,"Скрыть статус в заголовке","Эмодзи или звезда над списком чатов","hideTitleStatus",false);
         LinearLayout lock=section("Конфиденциальность");
+        toggle(lock,"Скрывать мой номер","В шапке настроек и строке телефона своего профиля. Не меняет видимость в Telegram.","hidePhoneNumber",false);
         LinearLayout dialogs=section("Чаты");
+        toggle(dialogs,"Приветственный стикер","В пустой переписке при открытии чата","greetings",true);
         LinearLayout vault=section("Скрытые папки");
         LinearLayout chats=section("Переводчик");
         LinearLayout media=section("Медиа");

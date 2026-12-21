@@ -501,7 +501,9 @@ public class ChatGreetingsView extends LinearLayout implements Theme.Colorable {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        fetchSticker();
+        boolean show = preview || org.telegram.ui.DGramSettingsActivity.flag("greetings", true);
+        stickerContainer.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (show) fetchSticker();
     }
 
     @Override

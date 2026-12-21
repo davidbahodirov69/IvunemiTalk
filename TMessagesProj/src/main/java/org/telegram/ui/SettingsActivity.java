@@ -519,7 +519,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         titleView.setText(UserObject.getUserName(user));
         final StringBuilder sb = new StringBuilder();
         if (user != null) {
-            sb.append(PhoneFormat.getInstance().format("+" + user.phone));
+            if (user.id == getUserConfig().getClientUserId() && DGramSettingsActivity.flag("hidePhoneNumber", false)) {
+                sb.append("••• ••• •• ••");
+            } else sb.append(PhoneFormat.getInstance().format("+" + user.phone));
         }
         final String username = UserObject.getPublicUsername(user);
         if (username != null) {
@@ -598,6 +600,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     @Override
     public void onResume() {
         super.onResume();
+        if (subtitleView != null) setInfo();
         if (listView.adapter != null) {
             listView.adapter.update(false);
         }

@@ -2939,7 +2939,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (statusDrawable == null || actionBar == null) {
             return;
         }
-        Long emojiStatusId = UserObject.getEmojiStatusDocumentId(user);
+        boolean hideTitleStatus = DGramSettingsActivity.flag("hideTitleStatus", false);
+        Long emojiStatusId = hideTitleStatus ? null : UserObject.getEmojiStatusDocumentId(user);
         statusDrawableGiftId = null;
         if (emojiStatusId != null) {
             final boolean isCollectible = user.emoji_status instanceof TLRPC.TL_emojiStatusCollectible;
@@ -2956,7 +2957,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 showSelectStatusDialog();
             });
             SelectAnimatedEmojiDialog.preload(currentAccount);
-        } else if (user != null && MessagesController.getInstance(currentAccount).isPremiumUser(user)) {
+        } else if (!hideTitleStatus && user != null && MessagesController.getInstance(currentAccount).isPremiumUser(user)) {
             if (premiumStar == null) {
                 premiumStar = getContext().getResources().getDrawable(R.drawable.msg_premium_liststar).mutate();
                 premiumStar = new AnimatedEmojiDrawable.WrapSizeDrawable(premiumStar, dp(18), dp(18)) {
@@ -7077,6 +7078,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onResume() {
         super.onResume();
+        if (statusDrawable != null) updateStatus(getUserConfig().getCurrentUser(), false);
         if (passcodeItem != null && dgramHome()) checkUi_itemPasscodeVisibility();
         if (dgramHome() && dialogStoriesCell!=null)updateStoriesVisibility(false);
         positionDGramButtons();

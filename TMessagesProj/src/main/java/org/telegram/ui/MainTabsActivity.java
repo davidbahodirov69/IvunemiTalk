@@ -330,6 +330,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     public void onResume() {
         super.onResume();
         if(tabsViewBackground!=null)tabsViewBackground.setRadius(dp(DGramPalette.active()?DGramPalette.setting("radius",22):21));
+        if (tabs != null) {
+            boolean iconsOnly = DGramSettingsActivity.flag("iconsOnly", false);
+            for (GlassTabView tab : tabs) if (tab != null) tab.setIconsOnly(iconsOnly);
+        }
         if(tabsView!=null)tabsView.refreshRose();
         blur3_updateColors();
         checkContactsTabBadge();
@@ -406,6 +410,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabsView.addTabToIgnoreClick(tabs[INDEX_SETTINGS]);
         for (int id : new int[]{INDEX_CHATS,INDEX_CALLS,INDEX_FOLDERS,INDEX_SETTINGS}) {
             tabs[id].setText(DGramNavigation.name(id));
+            tabs[id].setIconsOnly(DGramSettingsActivity.flag("iconsOnly", false));
             tabs[id].setContentDescription(DGramNavigation.name(id));
             tabs[id].setOnLongClickListener(this::roseMenu);
         }

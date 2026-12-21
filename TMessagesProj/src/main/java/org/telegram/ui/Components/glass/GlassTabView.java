@@ -601,6 +601,14 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     }
 
     @Override
+    public void setIconsOnly(boolean enabled) {
+        textView.setVisibility(enabled ? INVISIBLE : VISIBLE);
+        for (int i = 0; i < getChildCount(); i++) {
+            if (getChildAt(i) != textView) getChildAt(i).setTranslationY(enabled ? dp(7) : 0);
+        }
+        invalidate();
+    }
+
     public void setTextSizeDp(float textSizeDp) {
         final float px = dp(textSizeDp);
         if (textView.getTextSize() != px) {

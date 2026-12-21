@@ -116,7 +116,7 @@ abstract class RosePage extends BaseFragment {
         Context c=body.getContext();
         if(group.getChildCount()>0) {
             View line=new View(c);
-            line.setBackgroundColor(alpha(muted,34));
+            line.setBackgroundColor(alpha(muted,DGramSettingsActivity.flag("dividers",true)?34:0));
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,1);
             lp.setMargins(dp(16),0,dp(16),0);
             group.addView(line,lp);
