@@ -61,7 +61,7 @@ public class DGramSettingsActivity extends RosePage {
     @Override String title() { return "Настройки DGram"; }
     @Override void populate() {
         body.removeAllViews();
-        brand(card(null), "Black Rose");
+        brand(card(null), "Оформление и функции");
         LinearLayout design = card("Оформление");
         row(design,"DGram Studio","Палитра, градиенты, стекло и сохранённые темы",null,()->presentFragment(new DGramStudio()));
         row(design,"Экономия ресурсов","Отключает подсветку панелей и волны в переписке",DGramPalette.economy(),()->{
@@ -72,8 +72,8 @@ public class DGramSettingsActivity extends RosePage {
         row(design, "Кнопки чатов слева", null, leftButtons(), () -> select(11));
         row(design, "Анимации переходов", null, SharedConfig.animationsEnabled(), () -> select(2));
         row(design, "Главный экран", "Вкладки, папки, аватарки и кнопки", null, () -> select(3));
-        row(design, "Вернуть Black Rose", "Сбросить палитру, стекло и анимацию панелей", null, () ->
-            showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Восстановить цвета Black Rose?")
+        row(design, "Сбросить оформление", "Сбросить палитру, стекло и анимацию панелей", null, () ->
+            showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Вернуть стандартное оформление DGram?")
             .setPositiveButton("Восстановить",(d,w)->{DGramPalette.reset(); applyRose();})
             .setNegativeButton("Отмена",null).create()));
         LinearLayout media = card("Качество медиа");

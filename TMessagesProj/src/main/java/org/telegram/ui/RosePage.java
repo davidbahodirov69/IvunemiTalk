@@ -112,7 +112,7 @@ abstract class RosePage extends BaseFragment {
         summary.setPadding(dp(14),dp(5),dp(14),dp(18));
         group.addView(summary,-1,-2);
     }
-    void row(LinearLayout group,String title,String hint,Boolean checked,Runnable action) {
+    LinearLayout row(LinearLayout group,String title,String hint,Boolean checked,Runnable action) {
         Context c=body.getContext();
         if(group.getChildCount()>0) {
             View line=new View(c);
@@ -143,6 +143,7 @@ abstract class RosePage extends BaseFragment {
         }
         if(action!=null) r.setOnClickListener(v->action.run());
         group.addView(r,-1,-2);
+        return r;
     }
     void button(String caption,Runnable click) {
         TextView t=label(caption,16,readable(Color.BLACK,Color.parseColor(DGramPalette.color(7))),true);

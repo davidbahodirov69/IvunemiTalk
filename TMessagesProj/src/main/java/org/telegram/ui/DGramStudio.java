@@ -57,12 +57,18 @@ final class DGramStudio extends RosePage {
         LinearLayout palette=card("Палитра");
         for(int i=0;i<9;i++){
             int n=i;
-            row(palette,DGramPalette.LABELS[n],DGramPalette.color(n),null,()->{
+            LinearLayout item = row(palette,DGramPalette.LABELS[n],DGramPalette.color(n),null,()->{
                 selected=n;point=0;draft=DGramPalette.style(n);populate();
             });
             View swatch=new View(body.getContext());
-            swatch.setBackground(new DGramFill(DGramPalette.style(n),dp(4),255));palette.addView(swatch,-1,dp(8));
+            swatch.setBackground(new DGramFill(DGramPalette.style(n),dp(8),255));
+            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(dp(32),dp(32));
+            size.setMarginEnd(dp(12));
+            item.addView(swatch,0,size);
+            item.setPadding(dp(16),dp(6),dp(16),dp(6));
         }
+        row(card("Пресеты"),"Black Rose","Прежняя палитра DGram",null,
+            () -> restore(DGramPalette.blackRosePreset()));
         LinearLayout glass=card("Панели DGram");
         slider(glass,"Интенсивность стекла",0,100,DGramPalette.setting("glass",38),v->{
             prefs.edit().putInt("dgram.glass",v).apply();glass.setAlpha(1-v/500f);
@@ -132,7 +138,7 @@ final class DGramStudio extends RosePage {
         Color.colorToHSV(Color.parseColor(draft.colors[point]),hsv);
         hex=new EditText(body.getContext());hex.setSingleLine();hex.setTextColor(ink);hex.setHint("HEX");
         hex.setFilters(new InputFilter[]{new InputFilter.LengthFilter(7)});controls.addView(hex,-1,dp(48));
-        preview=new View(body.getContext());controls.addView(preview,-1,dp(54));
+        preview=new View(body.getContext());controls.addView(preview,-1,dp(28));
         box=spectrum(false);controls.addView(box,-1,dp(188));
         View hue=spectrum(true);controls.addView(hue,-1,dp(34));
         hex.addTextChangedListener(new TextWatcher(){

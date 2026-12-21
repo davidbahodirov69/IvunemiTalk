@@ -9,10 +9,16 @@ import org.telegram.ui.ActionBar.Theme;
 public final class DGramPalette {
     static final String[] LABELS = {"Основной фон", "Поверхности", "Акцент", "Исходящие сообщения", "Основной текст", "Второстепенный текст","Входящие сообщения","Кнопки","Индикатор папок"};
     private static final String[] KEYS = {"background", "surface", "accent", "bubble", "text", "muted","incoming","buttons","indicator"};
-    private static final String[] DEFAULTS = {"#08080B", "#19151B", "#EC86B1", "#F5B8D0", "#F5F5F5", "#A9A0AA","#19151B","#EC86B1","#EC86B1"};
+    private static final String[] DEFAULTS = {"#08080A", "#151519", "#FF4081", "#801D49", "#F5F3F5", "#A9A0AA", "#242429", "#FF4081", "#FF4081"};
+    private static final String[] BLACK_ROSE = {"#08080B", "#19151B", "#EC86B1", "#F5B8D0", "#F5F5F5", "#A9A0AA","#19151B","#EC86B1","#EC86B1"};
     private DGramPalette() {}
     static String color(int i) { return MessagesController.getGlobalMainSettings().getString("dgram.palette." + KEYS[i], DEFAULTS[i]); }
     static void save(int i, String hex) { MessagesController.getGlobalMainSettings().edit().putString("dgram.palette." + KEYS[i], hex).apply(); }
+    static String blackRosePreset() {
+        StringBuilder preset = new StringBuilder("DGRAM1");
+        for (String color : BLACK_ROSE) preset.append('|').append(color).append("/45/50/100");
+        return preset.toString();
+    }
     static void reset() {
         SharedPreferences.Editor editor = MessagesController.getGlobalMainSettings().edit();
         for (String key : KEYS) editor.remove("dgram.palette." + key).remove("dgram.style."+key);
