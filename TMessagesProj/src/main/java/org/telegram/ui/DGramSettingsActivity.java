@@ -129,6 +129,7 @@ public class DGramSettingsActivity extends RosePage {
         toggle(design,"Разделители DGram","Линии между строками настроек DGram","dividers",true);
         toggle(design,"Скрыть статус в заголовке","Эмодзи или звезда над списком чатов","hideTitleStatus",false);
         LinearLayout lock=section("Конфиденциальность");
+        toggle(lock,"ID и дата-центр фото","Добавляет в меню профиля сведения из локального кэша","showIdAndDc",false);
         toggle(lock,"Скрывать мой номер","В шапке настроек и строке телефона своего профиля. Не меняет видимость в Telegram.","hidePhoneNumber",false);
         LinearLayout dialogs=section("Чаты");
         toggle(dialogs,"Запятая после упоминания","При выборе собеседника в начале сообщения","commaMention",false);

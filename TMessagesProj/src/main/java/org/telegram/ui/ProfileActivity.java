@@ -2844,6 +2844,21 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 //                        return;
 //                    }
                     presentFragment(new PeerColorActivity(0).startOnProfile().setOnApplied(ProfileActivity.this));
+                } else if (id == 0x444760) {
+                    if (getParentActivity() == null || !DGramSettingsActivity.flag("showIdAndDc", false)) return;
+                    int photoDc = 0;
+                    if (userId != 0) {
+                        TLRPC.User peerUser = getMessagesController().getUser(userId);
+                        if (peerUser != null && peerUser.photo != null) photoDc = peerUser.photo.dc_id;
+                    } else {
+                        TLRPC.Chat peerChat = getMessagesController().getChat(chatId);
+                        if (peerChat != null && peerChat.photo != null) photoDc = peerChat.photo.dc_id;
+                    }
+                    String peerLabel = userId != 0 ? "ID пользователя " + userId : "ID чата " + chatId;
+                    showDialog(new AlertDialog.Builder(getParentActivity())
+                        .setTitle("Сведения о профиле")
+                        .setMessage(peerLabel + "\n" + (photoDc > 0 ? "Дата-центр фото " + photoDc : "Дата-центр фото неизвестен"))
+                        .setPositiveButton("ОК", null).create());
                 } else if (id == copy_link_profile) {
                     TLRPC.User user = getMessagesController().getUser(userId);
                     if (AndroidUtilities.addToClipboard(getMessagesController().linkPrefix + "/" + UserObject.getPublicUsername(user))) {
@@ -12374,6 +12389,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
         Context context = actionBar.getContext();
         otherItem.removeAllSubItems();
+        if ((userId != 0 || chatId != 0) && DGramSettingsActivity.flag("showIdAndDc", false)) {
+            otherItem.addSubItem(0x444760, R.drawable.msg_link2, "ID и дата-центр фото");
+        }
         animatingItem = null;
 
         editItemVisible = false;
