@@ -507,6 +507,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private DownloadProgressIcon downloadProgressIcon;
     private boolean downloadsItemVisible;
     public ActionBarMenuItem searchItem;
+    private ActionBarMenuItem composeItem;
     private ActionBarMenuItem optionsItem;
     private ActionBarMenuItem speedItem;
     public static boolean switchingTheme;
@@ -3213,7 +3214,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             proxyMenuSubItem.setContentDescription(getString(R.string.ProxySettings));
 
             passcodeItem = menu.addItem(1, R.drawable.outline_header_lock_24);
-            passcodeItem.setContentDescription(getString(R.string.AccDescrPasscodeLock));
+            passcodeItem.setContentDescription(dgramHome() ? "Открыть DGram Vault" : getString(R.string.AccDescrPasscodeLock));
 
             downloadsItem = menu.addItem(3, new ColorDrawable(Color.TRANSPARENT));
             downloadsItem.addView(downloadProgressIcon = new DownloadProgressIcon(currentAccount, context));
@@ -3384,6 +3385,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         fragmentSearchFieldWatcher.setDoNotCloseAfterFieldEmpty();
 
         if (initialDialogsType == DIALOGS_TYPE_DEFAULT) {
+            if (dgramHome()) {
+                composeItem = menu.addItem(0x444743, R.drawable.filled_fab_compose_32);
+                composeItem.setContentDescription(getString(R.string.NewMessageTitle));
+                composeItem.setOnClickListener(v -> {
+                    if (floatingButton3 != null) floatingButton3.performClick();
+                });
+            }
             optionsItem = menu.addItem(4, R.drawable.ic_ab_other);
             optionsItem.setContentDescription(LocaleController.getString(R.string.AccDescrMoreOptions));
             optionsItem.setOnClickListener(v -> {
@@ -3477,6 +3485,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             actionBar.setCastShadows(false);
             actionBar.setClipContent(true);
         //}
+        if (dgramHome()) actionBar.setOnLongClickListener(v -> {
+            if (!DGramVaultActivity.hideIcon() || searching || actionBar.isActionModeShowed()) return false;
+            DGramVaultActivity.enter(DialogsActivity.this);
+            return true;
+        });
         actionBar.setTitleActionRunnable(() -> {
             if (initialDialogsType != DIALOGS_TYPE_WIDGET) {
                 hideFloatingButton(false);
@@ -3858,16 +3871,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         finishFragment();
                     }
                 } else if (id == 1) {
-                    if (getParentActivity() == null) {
-                        return;
-                    }
-                    SharedConfig.appLocked = true;
-                    SharedConfig.saveConfig();
-                    int[] position = new int[2];
-                    passcodeItem.getLocationInWindow(position);
-                    ((LaunchActivity) getParentActivity()).showPasscodeActivity(false, true, position[0] + passcodeItem.getMeasuredWidth() / 2, position[1] + passcodeItem.getMeasuredHeight() / 2, () -> passcodeItem.setAlpha(1.0f), () -> passcodeItem.setAlpha(0.0f));
-                    getNotificationsController().showNotifications();
-                    checkUi_itemPasscodeVisibility();
+                    if (dgramHome()) DGramVaultActivity.enter(DialogsActivity.this);
+                    else lockApplication();
                 } else if (id == 3) {
                     showSearch(true, true, true);
                     fragmentSearchFieldWatcher.toggleSearch(true);
@@ -4717,7 +4722,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
         });
 
-        if (!isArchive() && initialDialogsType == DIALOGS_TYPE_DEFAULT) {
+        if (!dgramHome() && !isArchive() && initialDialogsType == DIALOGS_TYPE_DEFAULT) {
             if (MessagesController.getInstance(currentAccount).getMainSettings().getBoolean("storyhint", true)) {
                 storyHint = new HintView2(context, HintView2.DIRECTION_RIGHT)
                         .setRounding(8)
@@ -7064,6 +7069,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onResume() {
         super.onResume();
+        if (passcodeItem != null && dgramHome()) checkUi_itemPasscodeVisibility();
         positionDGramButtons();
         if (filterTabsView != null && !onlySelect && roseRevision != DGramFolders.revision(currentAccount)) {
             roseRevision = DGramFolders.revision(currentAccount);
@@ -8923,10 +8929,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final boolean isVisible = !(onlySelect && initialDialogsType != 10 || folderId != 0 || communityId != 0 || inPreviewMode || (searching && !onlySelect) || floatingButtonHidden);
 
         if (floatingButton3 != null) {
-            floatingButton3.setButtonVisible(isVisible, animated);
+            floatingButton3.setButtonVisible(isVisible && !dgramHome(), animated);
         }
         if (floatingButtonStories != null) {
-            floatingButtonStories.setButtonVisible(isVisible, animated);
+            floatingButtonStories.setButtonVisible(isVisible && !dgramHome(), animated);
         }
     }
 
@@ -13615,6 +13621,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         io.setColors(getThemedColor(Theme.key_actionBarDefaultTitle), getThemedColor(Theme.key_actionBarDefaultTitle));
         io.setDimAlpha(0x08);
         if (!onlySelect && folderId==0 && communityId==0) {
+            if (dgramHome() && storiesEnabled)
+                io.add(R.drawable.outline_fab_story_24, getString(R.string.StoryPrivacyButtonPost), this::openStoriesRecorder);
+            if (dgramHome() && !SharedConfig.passcodeHash.isEmpty())
+                io.add(R.drawable.outline_header_lock_24, "Заблокировать приложение", this::lockApplication);
             io.add(R.drawable.msg_folders, "Папки", () -> presentFragment(new DGramFolders(this::scrollToFolder)));
             io.add(R.drawable.dgram_mark, "Настройки DGram", () -> presentFragment(new DGramSettingsActivity()));
             io.addGap();
@@ -14098,11 +14108,31 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final float factor2 = 1f - getRightSlidingProgress();
         final float factor3 = 1f - animatorDoneButtonVisible.getFloatValue();
         final float factor = factor1 * factor2 * factor3;
+        if (composeItem != null) FragmentFloatingButton.setAnimatedVisibility(composeItem, factor);
         FragmentFloatingButton.setAnimatedVisibility(optionsItem, factor);
     }
 
+    private boolean dgramHome() {
+        return !onlySelect && initialDialogsType == DIALOGS_TYPE_DEFAULT && folderId == 0 && communityId == 0;
+    }
+
+    private void lockApplication() {
+        if (SharedConfig.passcodeHash.isEmpty() || passcodeItem == null) return;
+        if (getParentActivity() == null) {
+            return;
+        }
+        SharedConfig.appLocked = true;
+        SharedConfig.saveConfig();
+        int[] position = new int[2];
+        passcodeItem.getLocationInWindow(position);
+        ((LaunchActivity) getParentActivity()).showPasscodeActivity(false, true, position[0] + passcodeItem.getMeasuredWidth() / 2, position[1] + passcodeItem.getMeasuredHeight() / 2, () -> passcodeItem.setAlpha(1.0f), () -> passcodeItem.setAlpha(0.0f));
+        getNotificationsController().showNotifications();
+        checkUi_itemPasscodeVisibility();
+    }
+
     private void checkUi_itemPasscodeVisibility() {
-        final float factor0 = SharedConfig.passcodeHash.isEmpty() ? 0 : 1;
+        final float factor0 = dgramHome() ? (DGramVaultActivity.hideIcon() ? 0 : 1)
+            : (SharedConfig.passcodeHash.isEmpty() ? 0 : 1);
         final float factor1 = 1f - animatorSearchVisible.getFloatValue();
         final float factor2 = 1f - getRightSlidingProgress();
         final float factor3 = 1f - animatorDoneButtonVisible.getFloatValue();

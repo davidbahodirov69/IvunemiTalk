@@ -1205,6 +1205,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             menu.add(R.drawable.msg_contact_add,getString(R.string.MainTabsContacts),()->openRoseTab(INDEX_CONTACTS));
         if(newsTabShown) menu.add(0,getString(R.string.NewsTitle),()->openRoseTab(INDEX_NEWS));
         menu.add(0,getString(R.string.MainTabsProfile),()->openRoseTab(INDEX_PROFILE));
+        menu.add(R.drawable.msg_contact_add,"Действия с контактами",()->openContactsSelector(anchor));
         menu.add(R.drawable.msg_addbot,"Аккаунты",()->openAccountSelector(anchor));
         menu.add(R.drawable.msg_customize,"Настроить панель",()->presentFragment(new DGramNavigation()));
         menu.setBlur(true);

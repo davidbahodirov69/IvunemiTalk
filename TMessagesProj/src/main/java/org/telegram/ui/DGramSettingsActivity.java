@@ -86,6 +86,10 @@ public class DGramSettingsActivity extends RosePage {
         row(chats, "DGram Translate", "Языки и загруженные пакеты", null, () -> presentFragment(new DGramLanguages(currentAccount,0)));
         row(chats, "Локальный перевод", "Перевод на устройстве. Загрузка пакетов по Wi-Fi", localTranslation(), () -> select(8));
         row(chats, "Скрытые чаты", "Код приложения защищает список только на этом устройстве", null, () -> select(9));
+        row(chats, "Скрыть замок Vault", "Удерживайте заголовок DGram над чатами для входа с проверкой доступа", DGramVaultActivity.hideIcon(), () -> {
+            prefs().edit().putBoolean("dgram.vault.hideIcon", !DGramVaultActivity.hideIcon()).apply();
+            populate();
+        });
         LinearLayout lock = card("Защита DGram");
         boolean hasCode = !SharedConfig.passcodeHash.isEmpty();
         row(lock, "Код приложения", hasCode ? "Изменить код или время автоблокировки" : "Создать PIN или пароль",

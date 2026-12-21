@@ -57,6 +57,9 @@ public class DGramVaultActivity extends RosePage {
         TLObject obj = getMessagesController().getUserOrChat(peer);
         return obj == null ? Long.toString(id) : DialogObject.getDialogTitle(obj);
     }
+    static boolean hideIcon(){
+        return MessagesController.getGlobalMainSettings().getBoolean("dgram.vault.hideIcon",false);
+    }
     static void enter(BaseFragment from){
         if(SharedConfig.passcodeHash.isEmpty()){from.presentFragment(PasscodeActivity.determineOpenFragment());return;}
         int account=from.getCurrentAccount();
