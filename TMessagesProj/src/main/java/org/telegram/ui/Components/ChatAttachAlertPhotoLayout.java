@@ -760,7 +760,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
     public ChatAttachAlertPhotoLayout(ChatAttachAlert alert, Context context, boolean forceDarkTheme, boolean needCamera, Theme.ResourcesProvider resourcesProvider) {
         super(alert, context, resourcesProvider);
         this.forceDarkTheme = forceDarkTheme;
-        this.needCamera = needCamera;
+        this.needCamera = needCamera && !org.telegram.ui.DGramMedia.hideCameraTile();
         GalleryStore.getInstance().addListener(galleryListener);
         NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.cameraInitied);
         FrameLayout container = alert.getContainer();
@@ -849,7 +849,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         gridView.getFastScroll().setOutlineProvider(ViewOutlineProvider.BOUNDS);
         gridView.getFastScroll().setClipToOutline(true);
         gridView.getFastScroll().topOffset = parentAlert.getHeaderRowHeight(); // + parentAlert.getSafeInsetTop();
-        gridView.setAdapter(adapter = new PhotoAttachAdapter(context, needCamera));
+        gridView.setAdapter(adapter = new PhotoAttachAdapter(context, this.needCamera));
         // a fast-scroll jump replaces every visible cell in one layout: the pool has to hold a screenful,
         // otherwise the default 5 make the rest be created anew on each frame of the drag
         gridView.getRecycledViewPool().setMaxRecycledViews(0, 64);
@@ -990,11 +990,11 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                 return;
             }
 
-            if (position != 0 || !needCamera || selectedAlbumEntry != galleryAlbumEntry) {
+            if (position != 0 || !ChatAttachAlertPhotoLayout.this.needCamera || selectedAlbumEntry != galleryAlbumEntry) {
                 if (adapter.hasCameraSpaceRow && position > itemsPerRow) {
                     position--;
                 }
-                if (selectedAlbumEntry == galleryAlbumEntry && needCamera) {
+                if (selectedAlbumEntry == galleryAlbumEntry && ChatAttachAlertPhotoLayout.this.needCamera) {
                     position--;
                 }
                 if (showAvatarConstructor) {

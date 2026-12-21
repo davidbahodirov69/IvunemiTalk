@@ -153,7 +153,7 @@ public class DGramSettingsActivity extends RosePage {
         row(media, "Фото без сжатия", "Оригинал по умолчанию. Другие клиенты могут показать файл. Сохраняются и метаданные фото.", originalPhotos(), () -> select(6));
         row(media, "Видеосообщения", "Разрешение, частота и битрейт", null, () -> select(4));
         row(media, "Голосовые", "Запись и шумоподавление", null, () -> select(5));
-        row(media,"DGram Media","Разрешение, FPS и битрейт видео",null,()->presentFragment(new DGramMedia())).setTag("кружки камера микрофон битрейт частота Opus RNNoise шумоподавление");
+        row(media,"DGram Media","Разрешение, FPS и битрейт видео",null,()->presentFragment(new DGramMedia())).setTag("галерея скрыть камера перемотка двойное нажатие кружки микрофон битрейт частота Opus RNNoise шумоподавление");
         row(media, "Сжатие видео", VIDEO[videoPreset()], null, () -> select(7));
         row(chats, "DGram Translate", "Языки и загруженные пакеты", null, () -> presentFragment(new DGramLanguages(currentAccount,0))).setTag("автоперевод оригинал черновик язык загрузить удалить Wi-Fi перевод входящих исходящих");
         row(chats, "Локальный перевод", "Перевод на устройстве. Загрузка пакетов по Wi-Fi", localTranslation(), () -> select(8));

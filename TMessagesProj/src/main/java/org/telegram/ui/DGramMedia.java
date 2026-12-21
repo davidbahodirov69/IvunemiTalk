@@ -1,10 +1,19 @@
 package org.telegram.ui;
 
 import android.widget.LinearLayout;
+import org.telegram.utils.settings.SharedSettings;
+import org.telegram.utils.recorder.round.RoundVideoSession;
 import org.telegram.messenger.MessagesController;
 import org.telegram.ui.ActionBar.AlertDialog;
 
 public final class DGramMedia extends RosePage {
+    private static final int[] SEEK={10,5,15,30};
+    public static int seekMillis(){return 1000*SEEK[index("seek",SEEK)];}
+    public static boolean hideCameraTile(){return DGramSettingsActivity.flag("hideCameraTile",false);}
+    @Override public void onResume(){
+        super.onResume();
+        if(body!=null)populate();
+    }
     private static final int[] SIZE={0,480,854,1280,1920},RATE={0,24,30,60},BITS={0,1,2,4,6,8,12};
     private static int index(String key,int[] values){
         int n=MessagesController.getGlobalMainSettings().getInt("dgram.video."+key,0);
@@ -34,13 +43,37 @@ public final class DGramMedia extends RosePage {
     }
     @Override void populate(){
         body.removeAllViews();
+        LinearLayout player=card("Просмотр и вложения");
+        row(player,"Перемотка двойным нажатием",seekMillis()/1000+" с",null,()->{
+            showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Шаг перемотки")
+                .setItems(new String[]{"10 с","5 с","15 с","30 с"},(d,i)->{
+                    MessagesController.getGlobalMainSettings().edit().putInt("dgram.video.seek",i).apply();
+                    populate();
+                }).create());
+        });
+        row(player,"Скрыть камеру в галерее","При следующем открытии вложений",hideCameraTile(),()->{
+            MessagesController.getGlobalMainSettings().edit().putBoolean("dgram.hideCameraTile",!hideCameraTile()).apply();
+            populate();
+        });
         LinearLayout video=card("Редактор видео");
         option(video,"Длинная сторона при открытии","size",SIZE," пикс.");
         option(video,"Предел частоты кадров","fps",RATE," FPS");
         option(video,"Предел битрейта","bits",BITS," Мбит/с");
         row(video,"При сжатии","Размер имеет приоритет над пресетом. Пределы действуют при уменьшении видео в редакторе. Для оригинала отправьте файл. Итог зависит от кодека.",null,null);
         LinearLayout record=card("Запись");
-        row(record,"Кружки","Камера, разрешение, частота и битрейт",null,()->presentFragment(new RoundVideoSettingsActivity()));
+        row(record,"Высокое качество кружков","Цель 640 × 640, 60 кадров/с, 4 Мбит/с. Камера и кодек могут снизить параметры.",null,()->{
+            showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Применить профиль записи?")
+                .setMessage("Увеличатся расход заряда и размер файла. Параметры можно поменять в настройках кружков.")
+                .setNegativeButton("Отмена",null).setPositiveButton("Применить",(d,i)->{
+                    SharedSettings.roundVideoOutputResolution.set(RoundVideoSession.OutputResolution.P640);
+                    SharedSettings.roundVideoFrameRate.set(RoundVideoSession.FrameRate.FPS_60);
+                    SharedSettings.roundVideoVideoBitrate.set(4_000_000);
+                    populate();
+                }).create());
+        });
+        String target=SharedSettings.roundVideoOutputResolution.get().getSize()+"p · "+
+            SharedSettings.roundVideoFrameRate.get().getValue()+" FPS · "+SharedSettings.roundVideoVideoBitrate.get()/1000+" кбит/с";
+        row(record,"Кружки",target,null,()->presentFragment(new RoundVideoSettingsActivity()));
         row(record,"Голосовые","Режим записи и шумоподавление RNNoise",null,()->presentFragment(new AudioRecorderSettingsActivity()));
     }
 }
