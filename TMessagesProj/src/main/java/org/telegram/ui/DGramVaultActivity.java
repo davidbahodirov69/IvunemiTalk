@@ -321,6 +321,7 @@ public class DGramVaultActivity extends RosePage {
         editor.putStringSet(key(currentAccount),copy).apply();
         pending=null;
         if(hide)for(long id:changes)NotificationsController.getInstance(currentAccount).removeNotificationsForDialog(id);
+        NotificationsController.getInstance(currentAccount).updateBadge();
         android.content.Context context = getParentActivity();
         android.appwidget.AppWidgetManager manager = android.appwidget.AppWidgetManager.getInstance(context);
         for (Class<?> provider : new Class<?>[]{org.telegram.messenger.ChatsWidgetProvider.class, org.telegram.messenger.ContactsWidgetProvider.class, org.telegram.messenger.FeedWidgetProvider.class}) {

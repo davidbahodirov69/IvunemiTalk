@@ -1809,14 +1809,26 @@ public class NotificationsController extends BaseController implements Notificat
                 continue;
             }
 
+            final boolean privateFolders=org.telegram.ui.DGramVaultActivity.hasHidden(a);
+            if(privateFolders && !controller.showBadgeMuted){
+                for(int n=0;n<controller.pushDialogs.size();n++){
+                    long did=controller.pushDialogs.keyAt(n);
+                    if(DialogObject.isFolderDialogId(did) || org.telegram.ui.DGramVaultActivity.hidden(a,did))continue;
+                    Integer unread=controller.pushDialogs.valueAt(n);
+                    if(unread!=null && unread>0)count+=controller.showBadgeMessages?unread:1;
+                }
+                continue;
+            }
             if (controller.showBadgeMessages) {
                 if (controller.showBadgeMuted) {
                     try {
                         final ArrayList<TLRPC.Dialog> dialogs = new ArrayList<>(MessagesController.getInstance(a).allDialogs);
                         for (int i = 0, N = dialogs.size(); i < N; i++) {
                             TLRPC.Dialog dialog = dialogs.get(i);
+                            if(dialog==null || (privateFolders && (DialogObject.isFolderDialogId(dialog.id)
+                                    || org.telegram.ui.DGramVaultActivity.hidden(a,dialog.id))))continue;
                             if (dialog != null && DialogObject.isChatDialog(dialog.id)) {
-                                TLRPC.Chat chat = getMessagesController().getChat(-dialog.id);
+                                TLRPC.Chat chat = MessagesController.getInstance(a).getChat(-dialog.id);
                                 if (ChatObject.isNotInChat(chat) || ChatObject.isCommunity(chat)) {
                                     continue;
                                 }
@@ -1836,8 +1848,10 @@ public class NotificationsController extends BaseController implements Notificat
                     try {
                         for (int i = 0, N = MessagesController.getInstance(a).allDialogs.size(); i < N; i++) {
                             TLRPC.Dialog dialog = MessagesController.getInstance(a).allDialogs.get(i);
+                            if(dialog==null || (privateFolders && (DialogObject.isFolderDialogId(dialog.id)
+                                    || org.telegram.ui.DGramVaultActivity.hidden(a,dialog.id))))continue;
                             if (DialogObject.isChatDialog(dialog.id)) {
-                                TLRPC.Chat chat = getMessagesController().getChat(-dialog.id);
+                                TLRPC.Chat chat = MessagesController.getInstance(a).getChat(-dialog.id);
                                 if (ChatObject.isNotInChat(chat) || ChatObject.isCommunity(chat)) {
                                     continue;
                                 }

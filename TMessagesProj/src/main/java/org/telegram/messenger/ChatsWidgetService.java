@@ -97,6 +97,7 @@ class ChatsRemoteViewsFactory implements RemoteViewsService.RemoteViewsFactory {
             return rv;
         }
         Long id = dids.get(position);
+        if(id==null || org.telegram.ui.DGramVaultActivity.hidden(accountInstance.getCurrentAccount(),id))return null;
         String name = "";
 
         TLRPC.FileLocation photoPath = null;
@@ -362,6 +363,7 @@ class ChatsRemoteViewsFactory implements RemoteViewsService.RemoteViewsFactory {
 
         rv.setViewVisibility(R.id.shortcut_widget_item_divider, position == getCount() ? View.GONE : View.VISIBLE);
 
+        if(org.telegram.ui.DGramVaultActivity.hidden(accountInstance.getCurrentAccount(),id))return null;
         return rv;
     }
 

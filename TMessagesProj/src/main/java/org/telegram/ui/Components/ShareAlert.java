@@ -1941,6 +1941,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
 
     private int shiftDp = 4;
     private void selectDialog(View cell, TLRPC.Dialog dialog) {
+        if(dialog!=null && org.telegram.ui.DGramVaultActivity.hidden(currentAccount,dialog.id))return;
         if (dialog instanceof ShareDialogsAdapter.MyStoryDialog) {
             onShareStory(cell);
             return;
@@ -2400,6 +2401,12 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
     }
 
     protected void sendInternal(boolean withSound) {
+        for(int i=0;i<selectedDialogs.size();i++){
+            if(org.telegram.ui.DGramVaultActivity.hidden(currentAccount,selectedDialogs.keyAt(i))){
+                dismiss();
+                return;
+            }
+        }
         for (int a = 0; a < selectedDialogs.size(); a++) {
             long key = selectedDialogs.keyAt(a);
             if (AlertsCreator.checkSlowMode(getContext(), currentAccount, key, frameLayout2.getTag() != null && commentTextView.length() > 0)) {
@@ -3903,6 +3910,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
         }
 
         long dialogId = selectedTopicDialog.id;
+        if(org.telegram.ui.DGramVaultActivity.hidden(currentAccount,dialogId))return;
         final boolean mono = MessagesController.getInstance(currentAccount).isMonoForum(dialogId);
         TLRPC.Dialog dialog = selectedTopicDialog;
 
@@ -3942,6 +3950,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
         }
 
         long dialogId = selectedTopicDialog.id;
+        if(org.telegram.ui.DGramVaultActivity.hidden(currentAccount,dialogId))return;
         TLRPC.Dialog dialog = selectedTopicDialog;
 
         selectedDialogs.put(dialogId, dialog);

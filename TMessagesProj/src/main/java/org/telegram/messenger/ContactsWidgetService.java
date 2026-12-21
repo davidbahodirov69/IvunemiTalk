@@ -96,7 +96,7 @@ class ContactsRemoteViewsFactory implements RemoteViewsService.RemoteViewsFactor
         RemoteViews rv = new RemoteViews(mContext.getPackageName(), R.layout.contacts_widget_item);
         for (int a = 0; a < 2; a++) {
             int num = position * 2 + a;
-            if (num >= dids.size()) {
+            if (num >= dids.size() || org.telegram.ui.DGramVaultActivity.hidden(accountInstance.getCurrentAccount(),dids.get(num))) {
                 rv.setViewVisibility(a == 0 ? R.id.contacts_widget_item1 : R.id.contacts_widget_item2, View.INVISIBLE);
             } else {
                 rv.setViewVisibility(a == 0 ? R.id.contacts_widget_item1 : R.id.contacts_widget_item2, View.VISIBLE);
