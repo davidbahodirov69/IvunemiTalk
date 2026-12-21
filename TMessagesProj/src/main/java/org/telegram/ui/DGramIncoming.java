@@ -21,11 +21,40 @@ public final class DGramIncoming {
     private final LinkedHashMap<String,String[]> recent=new LinkedHashMap<>();
     private final Set<ChatMessageCell> visible=Collections.newSetFromMap(new WeakHashMap<ChatMessageCell,Boolean>());
     private int epoch;
-    private boolean enabled,working,warned;
+    private boolean enabled,working,warned,offered;
+    private void offerPackages(int token,String source){
+        if(offered || !active(token) || page.isPeerNoForwards())return;
+        offered=true;
+        DGramLanguages.checkPair(source,target,missing->{
+            if(!active(token) || page.isPeerNoForwards() || page.getParentActivity()==null)return;
+            if(missing==null){warn("Не удалось проверить языковые пакеты");return;}
+            if(missing.isEmpty()){warn("Ошибка локального перевода "+source+" → "+target+". Пакеты установлены.");return;}
+            page.showDialog(new org.telegram.ui.ActionBar.AlertDialog.Builder(page.getParentActivity())
+                .setTitle("Перевод "+source+" → "+target)
+                .setMessage("Скачать по Wi-Fi недостающие пакеты ("+TextUtils.join(", ",missing)+") и повторить перевод на устройстве?")
+                .setNegativeButton("Отмена",null)
+                .setPositiveButton("Скачать",(d,i)->{
+                    if(!active(token) || page.isPeerNoForwards())return;
+                    Toast.makeText(page.getParentActivity(),"Ожидание Wi-Fi или загрузка пакетов…",Toast.LENGTH_SHORT).show();
+                    DGramLanguages.downloadPair(missing,success->{
+                        if(!active(token) || page.isPeerNoForwards())return;
+                        if(success)start();
+                        else {
+                            offered=false;
+                            page.showDialog(new org.telegram.ui.ActionBar.AlertDialog.Builder(page.getParentActivity())
+                                .setTitle("Не удалось загрузить пакеты")
+                                .setMessage("Проверьте Wi-Fi и свободное место.")
+                                .setNegativeButton("Отмена",null)
+                                .setPositiveButton("Повторить",(dialogButton,which)->offerPackages(token,source)).create());
+                        }
+                    });
+                }).create());
+        });
+    }
     private String target;
     DGramIncoming(ChatActivity p,int a,long d){page=p;account=a;dialog=d;}
     void stop(){
-        epoch++;enabled=false;working=false;pending.clear();recent.clear();warned=false;
+        epoch++;enabled=false;working=false;offered=false;pending.clear();recent.clear();warned=false;
         for(ChatMessageCell c:new ArrayList<>(visible)) if(c!=null)c.roseSetCard(null);
     }
     void start(){
@@ -91,7 +120,7 @@ public final class DGramIncoming {
                 engine.translate(input).addOnCompleteListener(result->{
                     engine.close();
                     if(active(token) && !result.isSuccessful())
-                        warn("Перевод "+source+" → "+target+" недоступен. Проверьте пакеты в DGram Translate.");
+                        offerPackages(token,source);
                     done(token,c,m,input,source,result.isSuccessful()?result.getResult():null);
                 });
             });
@@ -105,7 +134,7 @@ public final class DGramIncoming {
         if(page.isPeerNoForwards()){stop();return;}
         String[] data={source,output};
         if(recent.size()>=64)recent.remove(recent.keySet().iterator().next());
-        recent.put(input,data);
+        if(output!=null || source==null || source.equals(target))recent.put(input,data);
         if(visible.contains(c) && c.getMessageObject()==m && eligible(m) && input.equals(m.messageOwner.message))show(c,m,data);
         pump();
     }

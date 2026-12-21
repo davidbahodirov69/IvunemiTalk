@@ -13,6 +13,31 @@ import java.util.*;
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 public final class DGramLanguages extends RosePage {
+    interface PairCheck { void complete(List<String> missing); }
+    interface DownloadResult { void complete(boolean success); }
+
+    static void checkPair(String from,String to,PairCheck callback){
+        RemoteModelManager.getInstance().getDownloadedModels(TranslateRemoteModel.class)
+            .addOnCompleteListener(task->{
+                if(!task.isSuccessful()){callback.complete(null);return;}
+                Set<String> installed=new HashSet<>();
+                installed.add("en");
+                for(TranslateRemoteModel model:task.getResult())installed.add(model.getLanguage());
+                List<String> missing=new ArrayList<>();
+                if(!installed.contains(from))missing.add(from);
+                if(!installed.contains(to))missing.add(to);
+                callback.complete(missing);
+            });
+    }
+    static void downloadPair(List<String> missing,DownloadResult callback){
+        List<com.google.android.gms.tasks.Task<?>> jobs=new ArrayList<>();
+        DownloadConditions wifi=new DownloadConditions.Builder().requireWifi().build();
+        for(String language:missing){
+            TranslateRemoteModel model=new TranslateRemoteModel.Builder(language).build();
+            jobs.add(RemoteModelManager.getInstance().download(model,wifi));
+        }
+        com.google.android.gms.tasks.Tasks.whenAll(jobs).addOnCompleteListener(t->callback.complete(t.isSuccessful()));
+    }
     private final String key;
     private static android.content.SharedPreferences prefs(){return MessagesController.getGlobalMainSettings();}
     static boolean auto(int account,long dialog){
@@ -126,7 +151,8 @@ public final class DGramLanguages extends RosePage {
             String terms=name(code)+" "+l.getDisplayLanguage(l)+" "+l.getDisplayLanguage(Locale.ENGLISH)+" "+code;
             if(!terms.toLowerCase(Locale.ROOT).contains(q)) continue;
             String state=code.equals("en")?"Базовый язык":busy.contains(code)?"Обработка…":available.contains(code)?"Загружен":"По запросу";
-            row(list,(code.equals(selected)?"✓  ":"")+name(code),code+" · "+state,null,()->options(code));
+            LinearLayout entry=row(list,(code.equals(selected)?"✓  ":"")+name(code),code+" · "+state,null,()->options(code));
+            entry.setPadding(dp(16),dp(5),dp(16),dp(5));
         }
         if(list.getChildCount()==0) row(list,"Язык не найден","Показаны языки локального перевода ML Kit",null,null);
     }
