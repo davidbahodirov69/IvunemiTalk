@@ -6815,6 +6815,23 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.activityPermissionsGranted, requestCode, permissions, grantResults);
     }
 
+    private long vaultDeadline;
+    private int vaultPausedAccount=-1;
+    private long vaultPausedUser;
+    private final Runnable backgroundVaultLock=()->{
+        if(vaultDeadline!=0 && vaultOpen() && !SharedConfig.appLocked && !SharedConfig.isWaitingForPasscodeEnter)
+            showPasscodeActivity(false,false,-1,-1,null,null);
+    };
+    private void resumeVaultGuard(){
+        AndroidUtilities.cancelRunOnUIThread(backgroundVaultLock);
+        if(vaultDeadline!=0 && (android.os.SystemClock.elapsedRealtime()>=vaultDeadline ||
+                vaultPausedAccount!=UserConfig.selectedAccount ||
+                vaultPausedUser!=UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId()))
+            backgroundVaultLock.run();
+        vaultDeadline=0;
+        vaultPausedAccount=-1;
+        vaultPausedUser=0;
+    }
     private boolean vaultOpen(){
         return !SharedConfig.passcodeHash.isEmpty() && (hasPrivateChat(mainFragmentsStack) ||
             hasPrivateChat(rightFragmentsStack) || hasPrivateChat(layerFragmentsStack));
@@ -6839,8 +6856,19 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         super.onPause();
         isResumed = false;
         AndroidUtilities.cancelRunOnUIThread(lockVaultOnIdle);
+        AndroidUtilities.cancelRunOnUIThread(backgroundVaultLock);
         if (vaultOpen()) {
-            showPasscodeActivity(false, false, -1, -1, null, null);
+            int delay=DGramVaultActivity.backgroundSeconds();
+            boolean protectedWindow=(getWindow().getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_SECURE)!=0;
+            if(delay==0 || !protectedWindow || isFinishing() || isChangingConfigurations() || vaultDeadline!=0){
+                vaultDeadline=0;
+                showPasscodeActivity(false, false, -1, -1, null, null);
+            }else{
+                vaultPausedAccount=UserConfig.selectedAccount;
+                vaultPausedUser=UserConfig.getInstance(vaultPausedAccount).getClientUserId();
+                vaultDeadline=android.os.SystemClock.elapsedRealtime()+delay*1000L;
+                AndroidUtilities.runOnUIThread(backgroundVaultLock,delay*1000L);
+            }
         }
         WidgetMedia.onAppPaused(true);
         PipCoordinator.getInstance().onActivityPause(this);
@@ -7051,6 +7079,12 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     @Override
     protected void onDestroy() {
+        AndroidUtilities.cancelRunOnUIThread(backgroundVaultLock);
+        AndroidUtilities.cancelRunOnUIThread(lockVaultOnIdle);
+        if(vaultDeadline!=0 && vaultOpen()){
+            SharedConfig.appLocked=true;
+            SharedConfig.saveConfig();
+        }
         GramWalletStorageAuth.onActivityDestroyed(this);
         PipCoordinator.getInstance().onActivityDestroy(this);
         isActive = false;
@@ -7168,6 +7202,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         super.onResume();
         WidgetMedia.onAppPaused(false);
         isResumed = true;
+        resumeVaultGuard();
         resetVaultTimer();
         PipCoordinator.getInstance().onActivityResume(this);
         if (onResumeStaticCallback != null) {

@@ -103,6 +103,18 @@ public class DGramVaultActivity extends RosePage {
         for(int a=0;a<UserConfig.MAX_ACCOUNT_COUNT;a++)if(UserConfig.getInstance(a).isClientActivated() && hasHidden(a))return true;
         return false;
     }
+    static int backgroundSeconds(){
+        int value=MessagesController.getGlobalMainSettings().getInt("dgram.vault.background",0);
+        return value==5 || value==15 || value==30 ? value : 0;
+    }
+    @Override public View createView(android.content.Context context){
+        View content=super.createView(context);
+        org.telegram.ui.ActionBar.ActionBarMenuItem close=actionBar.createMenu().addItem(
+            0x44474c,org.telegram.messenger.R.drawable.outline_header_lock_24);
+        close.setContentDescription("Заблокировать скрытые папки");
+        close.setOnClickListener(v->finishFragment(false));
+        return content;
+    }
     static int seconds(){return MessagesController.getGlobalMainSettings().getInt("dgram.vault.timeout",60);}
     private boolean valid(){return user!=0 && user==UserConfig.getInstance(currentAccount).getClientUserId() &&
         currentAccount==UserConfig.selectedAccount && !SharedConfig.passcodeHash.isEmpty();}
@@ -183,7 +195,18 @@ public class DGramVaultActivity extends RosePage {
             row(group,"Удалить папку","Чаты останутся в Vault",null,()->removeFolder(folder));
         }
         LinearLayout top=card("DGram Vault");
-        row(top,"Заблокировать сейчас","При выходе из приложения блокировка немедленная",null,()->finishFragment(false));
+        row(top,"При сворачивании",backgroundSeconds()==0?"Блокировать сразу":"Блокировать через "+backgroundSeconds()+" с",null,()->{
+            int[] delays={0,5,15,30};
+            showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Блокировка в фоне")
+                .setItems(new String[]{"Сразу","Через 5 секунд","Через 15 секунд","Через 30 секунд"},(d,i)->{
+                    if(!canEdit())return;
+                    if(i==0){setBackgroundDelay(0);return;}
+                    showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Разрешить возврат без кода?")
+                        .setMessage("В течение "+delays[i]+" с после сворачивания можно будет вернуться в открытый раздел без повторной проверки. Общая блокировка приложения сохраняется.")
+                        .setPositiveButton("Разрешить",(prompt,button)->setBackgroundDelay(delays[i]))
+                        .setNegativeButton("Отмена",null).create());
+                }).create());
+        });
         row(top,"Блокировка при бездействии",seconds()+" с",null,()->{
             int[] times={15,30,60,180,300};
             showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Заблокировать DGram через").setItems(new String[]{"15 секунд","30 секунд","1 минуту","3 минуты","5 минут"},(d,i)->{
@@ -193,6 +216,11 @@ public class DGramVaultActivity extends RosePage {
             }).create());
         });
         row(top,"Только на этом устройстве","Vault скрывает чаты только в DGram на этом устройстве. В других клиентах они видны. Vault не шифрует всю базу Telegram отдельно.",null,null);
+    }
+    private void setBackgroundDelay(int seconds){
+        if(!canEdit() || isPaused())return;
+        MessagesController.getGlobalMainSettings().edit().putInt("dgram.vault.background",seconds).apply();
+        populate();
     }
     private void tab(LinearLayout tabs,String id,String name){
         boolean selected=id.equals(folder);
