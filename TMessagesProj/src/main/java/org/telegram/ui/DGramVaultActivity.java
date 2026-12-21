@@ -61,7 +61,9 @@ public class DGramVaultActivity extends RosePage {
     static boolean hideIcon(){
         return MessagesController.getGlobalMainSettings().getBoolean("dgram.vault.hideIcon",false);
     }
-    static void enter(BaseFragment from){
+    private ArrayList<Long> pending;
+    static void enter(BaseFragment from){enter(from,null);}
+    static void enter(BaseFragment from,ArrayList<Long> picked){
         if(SharedConfig.passcodeHash.isEmpty()){from.presentFragment(PasscodeActivity.determineOpenFragment());return;}
         int account=from.getCurrentAccount();
         long uid=UserConfig.getInstance(account).getClientUserId();
@@ -69,7 +71,11 @@ public class DGramVaultActivity extends RosePage {
             if(from.getParentActivity()!=null && account==UserConfig.selectedAccount && uid!=0 &&
                 uid==UserConfig.getInstance(account).getClientUserId() && !SharedConfig.appLocked &&
                 !SharedConfig.isWaitingForPasscodeEnter && !SharedConfig.passcodeHash.isEmpty())
-                from.presentFragment(new DGramVaultActivity(account,uid));
+            {
+                DGramVaultActivity vault=new DGramVaultActivity(account,uid);
+                if(picked!=null)vault.pending=new ArrayList<>(picked);
+                from.presentFragment(vault);
+            }
         };
         Runnable pin=()->{
             PasscodeActivity gate=new PasscodeActivity(PasscodeActivity.TYPE_ENTER_CODE_TO_MANAGE_SETTINGS);
@@ -111,7 +117,7 @@ public class DGramVaultActivity extends RosePage {
     }
     @Override public void onFragmentDestroy(){
         if(secure!=null)secure.detach();
-        index=null;super.onFragmentDestroy();
+        pending=null;index=null;super.onFragmentDestroy();
     }
     private void error(){
         Toast.makeText(body.getContext(),"Не удалось открыть данные папок. Чаты остаются скрытыми.",Toast.LENGTH_LONG).show();
@@ -124,6 +130,15 @@ public class DGramVaultActivity extends RosePage {
         body.removeAllViews();
         if(!valid())return;
         if(index==null)try{index=new DGramVaultIndex(MessagesController.getMainSettings(currentAccount),user);folder=index.selected;}catch(Exception e){error();}
+        if(pending!=null){
+            if(index==null){row(card(null),"Повторить открытие папок",null,null,this::populate);return;}
+            LinearLayout picker=card("Скрыть чаты · "+pending.size());
+            row(picker,"Без папки",null,null,()->hidePicked(""));
+            for(String id:index.order)row(picker,index.names.optString(id),null,null,()->hidePicked(id));
+            row(picker,"Создать папку и скрыть",null,null,this::createFolder);
+            row(picker,"Отмена",null,null,()->finishFragment(false));
+            return;
+        }
         if(index!=null){
             HorizontalScrollView scroller=new HorizontalScrollView(body.getContext());
             scroller.setHorizontalScrollBarEnabled(false);
@@ -260,23 +275,52 @@ public class DGramVaultActivity extends RosePage {
                     String f=existing==null?java.util.UUID.randomUUID().toString():existing;
                     index.names.put(f,name);
                     if(existing==null)index.order.add(f);
-                    selectFolder(f);
+                    if(pending!=null)hidePicked(f);else selectFolder(f);
                 }catch(Exception e){index=null;folder="";populate();}
             }).setNegativeButton("Отмена",null).create());
     }
-    private void setHidden(long id, boolean hide) {
-        Set<String> copy = new HashSet<>(ids(currentAccount));
-        if (hide) copy.add(Long.toString(id)); else copy.remove(Long.toString(id));
-        if(!valid() || SharedConfig.appLocked || SharedConfig.isWaitingForPasscodeEnter)return;
-        SharedPreferences.Editor editor=MessagesController.getMainSettings(currentAccount).edit().putStringSet(key(currentAccount),copy);
-        if(index!=null){try{
-            index.selected=folder;
-            if(hide)index.folders.put(Long.toString(id),"*".equals(folder)?"":folder);else index.folders.remove(Long.toString(id));
-            index.save(editor);
-        }catch(Exception failure){index=null;folder="";error();populate();return;}
-        }else if(hide)return;
-        editor.apply();
-        if (hide) NotificationsController.getInstance(currentAccount).removeNotificationsForDialog(id);
+    private void hidePicked(String destination){
+        if(!canEdit() || pending==null || (!destination.isEmpty() && !index.names.has(destination)))return;
+        ArrayList<Long> checked=new ArrayList<>();
+        for(Long id:pending){
+            if(id==null || id==0 || DialogObject.isFolderDialogId(id) || hidden(currentAccount,id))continue;
+            if(getMessagesController().getDialog(id)!=null)checked.add(id);
+        }
+        if(checked.isEmpty()){
+            Toast.makeText(body.getContext(),"Чаты больше недоступны",Toast.LENGTH_SHORT).show();
+            finishFragment(false);
+            return;
+        }
+        folder=destination;
+        updateHidden(checked,true);
+    }
+    private void setHidden(long id,boolean hide){
+        updateHidden(Collections.singletonList(id),hide);
+    }
+    private void updateHidden(java.util.List<Long> changes,boolean hide){
+        if(!valid() || SharedConfig.appLocked || SharedConfig.isWaitingForPasscodeEnter || getParentActivity()==null)return;
+        if(index==null && hide)return;
+        Set<String> copy=new HashSet<>(ids(currentAccount));
+        SharedPreferences.Editor editor=MessagesController.getMainSettings(currentAccount).edit();
+        try{
+            for(long id:changes){
+                String keyId=Long.toString(id);
+                if(hide){
+                    copy.add(keyId);
+                    index.folders.put(keyId,"*".equals(folder)?"":folder);
+                }else{
+                    copy.remove(keyId);
+                    if(index!=null)index.folders.remove(keyId);
+                }
+            }
+            if(index!=null){
+                index.selected=folder;
+                index.save(editor);
+            }
+        }catch(Exception failure){index=null;folder="*";error();populate();return;}
+        editor.putStringSet(key(currentAccount),copy).apply();
+        pending=null;
+        if(hide)for(long id:changes)NotificationsController.getInstance(currentAccount).removeNotificationsForDialog(id);
         android.content.Context context = getParentActivity();
         android.appwidget.AppWidgetManager manager = android.appwidget.AppWidgetManager.getInstance(context);
         for (Class<?> provider : new Class<?>[]{org.telegram.messenger.ChatsWidgetProvider.class, org.telegram.messenger.ContactsWidgetProvider.class, org.telegram.messenger.FeedWidgetProvider.class}) {
