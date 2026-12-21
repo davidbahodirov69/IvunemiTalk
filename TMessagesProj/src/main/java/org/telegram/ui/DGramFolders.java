@@ -68,33 +68,30 @@ public final class DGramFolders extends RosePage implements NotificationCenter.N
     }
     @Override void populate(){
         body.removeAllViews();
-        LinearLayout hero=card(null);
-        ImageView emblem=new ImageView(body.getContext());
-        emblem.setImageResource(R.drawable.msg_folders);
-        emblem.setColorFilter(readable(accent,panel));
-        emblem.setPadding(dp(10),dp(10),dp(10),dp(10));
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(68),dp(68));
-        lp.gravity=Gravity.CENTER_HORIZONTAL;
-        hero.addView(emblem,lp);
-        TextView hint=label("Группируйте чаты по темам или типу переписки",15,muted,false);
-        hint.setGravity(Gravity.CENTER);
-        hint.setPadding(dp(16),0,dp(16),dp(16));
-        hero.addView(hint,-1,-2);
         LinearLayout list=card("Мои папки");
-        int count=0;
+        row(list,"＋  Создать папку","Готовый фильтр или свой набор чатов",null,this::create);
+        java.util.HashMap<String, Integer> firstIds=new java.util.HashMap<>();
+        java.util.HashSet<String> duplicates=new java.util.HashSet<>();
+        java.util.ArrayList<MessagesController.DialogFilter> folders=new java.util.ArrayList<>();
         for(MessagesController.DialogFilter f:getMessagesController().getDialogFilters()){
-            if(f.isDefault()) continue;
-            folder(list,f);
-            count++;
+            if(f.isDefault())continue;
+            String name=normalizedName(f);
+            Integer first=firstIds.get(name);
+            if(first==null)firstIds.put(name,f.id);
+            else if(first!=f.id)duplicates.add(name);
+            folders.add(f);
         }
-        if(count==0) row(list,"Создайте первую папку","Выберите готовый фильтр или соберите собственный",null,this::create);
-        else row(list,"Порядок и удаление","Перетащите папки в редакторе Telegram",null,()->presentFragment(new FiltersSetupActivity()));
-        button("＋  Создать папку",this::create);
+        for(MessagesController.DialogFilter f:folders)
+            folder(list,f,duplicates.contains(normalizedName(f)));
+        if(!folders.isEmpty())row(list,"Порядок и удаление",null,null,()->presentFragment(new FiltersSetupActivity()));
         row(card("Приватность"),"Скрытые чаты","Доступ по коду на этом устройстве",null,()->{
             DGramVaultActivity.enter(this);
         });
     }
-    private void folder(LinearLayout list,MessagesController.DialogFilter f){
+    private static String normalizedName(MessagesController.DialogFilter f){
+        return String.valueOf(f.name).trim().toLowerCase(java.util.Locale.ROOT);
+    }
+    private void folder(LinearLayout list,MessagesController.DialogFilter f,boolean duplicate){
         LinearLayout line=new LinearLayout(body.getContext());
         line.setGravity(Gravity.CENTER_VERTICAL);
         line.setPadding(dp(12),dp(6),dp(6),dp(6));
@@ -110,7 +107,9 @@ public final class DGramFolders extends RosePage implements NotificationCenter.N
         LinearLayout text=column(body.getContext());
         text.setPadding(dp(12),0,dp(5),0);
         text.addView(label(f.name,16,ink,true));
-        text.addView(label(f.locked?"Недоступна для этого аккаунта":"Чатов в списке · "+total,13,muted,false));
+        String description=f.locked?"Недоступна для этого аккаунта":"Чатов в списке · "+total;
+        if(duplicate)description+=" · ID "+f.id;
+        text.addView(label(description,13,muted,false));
         line.addView(text,new LinearLayout.LayoutParams(0,-2,1));
         if(!f.locked && unread>0){
             TextView badge=label(unread>99?"99+":Integer.toString(unread),13,readable(0xff17121b,color),true);
@@ -120,7 +119,7 @@ public final class DGramFolders extends RosePage implements NotificationCenter.N
             line.addView(badge,-2,dp(24));
         }
         TextView menu=label("⋮",24,muted,true);
-        menu.setGravity(Gravity.CENTER);menu.setContentDescription("Настроить "+f.name);
+        menu.setGravity(Gravity.CENTER);menu.setContentDescription("Настроить "+f.name+(duplicate?" · ID "+f.id:""));
         menu.setOnClickListener(v->edit(f));
         line.addView(menu,dp(48),dp(48));
         line.setOnClickListener(v->{
