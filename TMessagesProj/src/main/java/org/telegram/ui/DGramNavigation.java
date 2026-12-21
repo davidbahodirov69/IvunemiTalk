@@ -8,12 +8,13 @@ import org.telegram.ui.ActionBar.AlertDialog;
 public final class DGramNavigation extends RosePage {
     static SharedPreferences store(){return MessagesController.getGlobalMainSettings();}
     static String order(){return DGramTabOrder.order(store().getString("dgram.tabs.order",DGramTabOrder.DEFAULT));}
-    static int visible(){return DGramTabOrder.visibility(store().getInt("dgram.tabs.show",89));}
+    static int visible(){return DGramTabOrder.visibility(store().getInt("dgram.tabs.show",store().contains("dgram.tabs.order") ? 89 : DGramTabOrder.DEFAULT_VISIBLE));}
     public static int avatar(){return store().getInt("dgram.avatar",28);}
     public static int buttonRadius(){return store().getInt("dgram.compose",17);}
     static String name(int id){
         switch(id){
             case 0:return "Чаты";
+            case 2:return "Контакты";
             case 4:return "Звонки";
             case 6:return "Папки";
             default:return "Настройки";
@@ -32,7 +33,7 @@ public final class DGramNavigation extends RosePage {
                 java.util.ArrayList<String> choices=new java.util.ArrayList<>();
                 if(!shown || Integer.bitCount(mask)>1) choices.add(shown?"Скрыть":"Показать");
                 if(at>0) choices.add("Переместить влево");
-                if(at<3) choices.add("Переместить вправо");
+                if(at<current.length()-1) choices.add("Переместить вправо");
                 showDialog(new AlertDialog.Builder(getParentActivity()).setTitle(name(id))
                     .setItems(choices.toArray(new String[0]),(d,index)->{
                         String choice=choices.get(index);

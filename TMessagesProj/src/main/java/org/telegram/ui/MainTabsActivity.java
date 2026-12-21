@@ -124,8 +124,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private int indexToPosition(int index) {
         switch (index) {
             case INDEX_CHATS: return positionChats();
-            case INDEX_NEWS:
-            case INDEX_CONTACTS: return positionNewsOrContacts();
+            case INDEX_NEWS: return newsTabShown ? positionNewsOrContacts() : -1;
+            case INDEX_CONTACTS: return newsTabShown ? -1 : positionNewsOrContacts();
             case INDEX_FOLDERS: return -1;
             case INDEX_SETTINGS: return callsTabShown ? -1 : POSITION_CALLS_OR_SETTINGS;
             case INDEX_CALLS: return callsTabShown ? POSITION_CALLS_OR_SETTINGS : -1;
@@ -386,7 +386,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabs[INDEX_CALLS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.CALLS, R.string.MainTabsCalls);
         tabs[INDEX_PROFILE] = GlassTabView.createAvatar(context, resourceProvider, currentAccount, R.string.MainTabsProfile);
         tabs[INDEX_CHATS].setOnLongClickListener(this::openFoldersSelector);
-        tabs[INDEX_CONTACTS].setOnLongClickListener(this::openContactsSelector);
+        tabs[INDEX_CONTACTS].setText(DGramNavigation.name(INDEX_CONTACTS));
+        tabs[INDEX_CONTACTS].setOnLongClickListener(this::roseMenu);
         tabs[INDEX_CALLS].setOnLongClickListener(this::openCallsSelector);
         tabs[INDEX_PROFILE].setOnLongClickListener(this::openAccountSelector);
 
@@ -1165,6 +1166,12 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     }
 
     private void openRoseTab(int index) {
+        if (index == INDEX_CONTACTS && newsTabShown) {
+            Bundle args = new Bundle();
+            args.putBoolean("needPhonebook", true);
+            presentFragment(new ContactsActivity(args));
+            return;
+        }
         if (index == INDEX_FOLDERS) {
             presentFragment(new DGramFolders(this::openFolder));
             return;
@@ -1194,14 +1201,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             if ((DGramNavigation.visible() & (1<<id))==0)
                 menu.add(0,DGramNavigation.name(id),()->openRoseTab(id));
         }
-        menu.add(R.drawable.msg_contact_add,getString(R.string.MainTabsContacts),()->{
-            if (!newsTabShown) openRoseTab(INDEX_CONTACTS);
-            else {
-                Bundle args = new Bundle();
-                args.putBoolean("needPhonebook", true);
-                presentFragment(new ContactsActivity(args));
-            }
-        });
+        if ((DGramNavigation.visible() & (1<<INDEX_CONTACTS))==0)
+            menu.add(R.drawable.msg_contact_add,getString(R.string.MainTabsContacts),()->openRoseTab(INDEX_CONTACTS));
         if(newsTabShown) menu.add(0,getString(R.string.NewsTitle),()->openRoseTab(INDEX_NEWS));
         menu.add(0,getString(R.string.MainTabsProfile),()->openRoseTab(INDEX_PROFILE));
         menu.add(R.drawable.msg_addbot,"Аккаунты",()->openAccountSelector(anchor));
