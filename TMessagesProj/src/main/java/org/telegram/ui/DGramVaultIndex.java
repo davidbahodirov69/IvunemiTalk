@@ -19,6 +19,7 @@ final class DGramVaultIndex {
     private final SharedPreferences prefs;
     private final SecretKey key;
     final JSONObject names,folders;
+    String selected = "*";
     DGramVaultIndex(SharedPreferences prefs,long user) throws Exception {
         if(user==0)throw new IllegalStateException();
         alias="dgram.vault.v1."+user;
@@ -42,6 +43,8 @@ final class DGramVaultIndex {
         cipher.updateAAD(alias.getBytes(StandardCharsets.UTF_8));
         JSONObject json=new JSONObject(new String(cipher.doFinal(bytes,12,bytes.length-12),StandardCharsets.UTF_8));
         names=json.getJSONObject("names");folders=json.getJSONObject("folders");
+        String last=json.optString("selected","*");
+        if(last.isEmpty() || names.has(last)) selected=last;
     }
     void save(SharedPreferences.Editor editor)throws Exception{
         Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
@@ -49,7 +52,7 @@ final class DGramVaultIndex {
         cipher.updateAAD(alias.getBytes(StandardCharsets.UTF_8));
         byte[] nonce=cipher.getIV();
         if(nonce.length!=12)throw new IllegalStateException();
-        byte[] payload=cipher.doFinal(new JSONObject().put("names",names).put("folders",folders).toString().getBytes(StandardCharsets.UTF_8));
+        byte[] payload=cipher.doFinal(new JSONObject().put("names",names).put("folders",folders).put("selected",selected).toString().getBytes(StandardCharsets.UTF_8));
         byte[] result=Arrays.copyOf(nonce,nonce.length+payload.length);
         System.arraycopy(payload,0,result,nonce.length,payload.length);
         editor.putString(alias,Base64.encodeToString(result,Base64.NO_WRAP));

@@ -26,7 +26,7 @@ import java.util.Set;
 
 public class DGramVaultActivity extends RosePage {
     private DGramVaultIndex index;
-    private String folder="";
+    private String folder="*";
     private final long user;
     private org.telegram.messenger.FlagSecureReason secure;
     private DGramVaultActivity(int account,long user){setCurrentAccount(account);this.user=user;}
@@ -119,7 +119,7 @@ public class DGramVaultActivity extends RosePage {
     @Override void populate(){
         body.removeAllViews();
         if(!valid())return;
-        if(index==null)try{index=new DGramVaultIndex(MessagesController.getMainSettings(currentAccount),user);}catch(Exception e){error();}
+        if(index==null)try{index=new DGramVaultIndex(MessagesController.getMainSettings(currentAccount),user);folder=index.selected;}catch(Exception e){error();}
         LinearLayout top=card("DGram Vault");
         row(top,"Заблокировать сейчас","При выходе из приложения блокировка немедленная",null,()->finishFragment(false));
         row(top,"Блокировка при бездействии",seconds()+" с",null,()->{
@@ -130,37 +130,69 @@ public class DGramVaultActivity extends RosePage {
                 populate();
             }).create());
         });
-        row(top,"Только на этом устройстве","Скрытие не удаляет чат на других устройствах и не заменяет секретный чат.",null,null);
+        row(top,"Только на этом устройстве","Vault скрывает чаты только в DGram на этом устройстве. В других клиентах они видны. Vault не шифрует всю базу Telegram отдельно.",null,null);
         if(index!=null){
             LinearLayout group=card("Защищённые папки");
-            row(group,(folder.isEmpty()?"✓  ":"")+"Без папки",null,null,()->{folder="";populate();});
+            row(group,("*".equals(folder)?"✓  ":"")+"Все",null,null,()->selectFolder("*"));
+            row(group,(folder.isEmpty()?"✓  ":"")+"Без папки",null,null,()->selectFolder(""));
             java.util.Iterator<String> it=index.names.keys();
             while(it.hasNext()){
                 String f=it.next();
-                row(group,(folder.equals(f)?"✓  ":"")+index.names.optString(f),null,null,()->{folder=f;populate();});
+                row(group,(folder.equals(f)?"✓  ":"")+index.names.optString(f),null,null,()->selectFolder(f));
+            }
+            if(index.names.has(folder)){
+                row(group,"Переименовать папку",null,null,()->editFolder(folder));
+                row(group,"Удалить папку","Чаты останутся в Vault",null,()->removeFolder(folder));
             }
             row(group,"＋  Создать папку",null,null,this::createFolder);
         }
-        LinearLayout chats=card(folder.isEmpty()?"Чаты":index.names.optString(folder));
+        LinearLayout chats=card(index==null || "*".equals(folder)?"Все скрытые чаты":folder.isEmpty()?"Без папки":index.names.optString(folder));
         if(index!=null)row(chats,"＋  Добавить чат",null,null,this::add);
         for(String value:ids(currentAccount)){
-            if(!location(value).equals(folder))continue;
+            if(index!=null && !"*".equals(folder) && !location(value).equals(folder))continue;
             long id=Long.parseLong(value);
             row(chats,title(id),null,null,()->options(id));
         }
     }
-    private void createFolder(){
+    private boolean canEdit(){
+        return valid() && index!=null && !SharedConfig.appLocked && !SharedConfig.isWaitingForPasscodeEnter;
+    }
+    private void selectFolder(String id){
+        if(!canEdit())return;
+        try{
+            index.selected=id;
+            SharedPreferences.Editor editor=MessagesController.getMainSettings(currentAccount).edit();
+            index.save(editor);
+            editor.apply();
+            folder=id;
+        }catch(Exception e){index=null;folder="*";error();}
+        populate();
+    }
+    private void removeFolder(String id){
+        if(!canEdit() || !index.names.has(id))return;
+        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Удалить папку?")
+            .setMessage("Все чаты из неё останутся скрытыми в разделе «Без папки».")
+            .setPositiveButton("Перенести и удалить папку",(d,i)->{
+                if(!canEdit() || !index.names.has(id))return;
+                for(String value:ids(currentAccount))
+                    if(id.equals(location(value)))index.folders.remove(value);
+                index.names.remove(id);
+                selectFolder("");
+            }).setNegativeButton("Отмена",null).create());
+    }
+    private void createFolder(){editFolder(null);}
+    private void editFolder(String existing){
         EditText input=new EditText(body.getContext());input.setSingleLine();input.setTextColor(ink);
+        if(existing!=null)input.setText(index.names.optString(existing));
         input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(48)});
         showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Название папки").setView(input)
-            .setPositiveButton("Создать",(d,i)->{
+            .setPositiveButton(existing==null?"Создать":"Сохранить",(d,i)->{
                 String name=input.getText().toString().trim();
-                if(!valid() || name.isEmpty() || index==null)return;
+                if(!canEdit() || name.isEmpty() || (existing!=null && !index.names.has(existing)))return;
                 try{
-                    String f=java.util.UUID.randomUUID().toString();
+                    String f=existing==null?java.util.UUID.randomUUID().toString():existing;
                     index.names.put(f,name);
-                    SharedPreferences.Editor editor=MessagesController.getMainSettings(currentAccount).edit();
-                    index.save(editor);editor.apply();folder=f;populate();
+                    selectFolder(f);
                 }catch(Exception e){index=null;folder="";populate();}
             }).setNegativeButton("Отмена",null).create());
     }
@@ -170,7 +202,8 @@ public class DGramVaultActivity extends RosePage {
         if(!valid() || SharedConfig.appLocked || SharedConfig.isWaitingForPasscodeEnter)return;
         SharedPreferences.Editor editor=MessagesController.getMainSettings(currentAccount).edit().putStringSet(key(currentAccount),copy);
         if(index!=null){try{
-            if(hide)index.folders.put(Long.toString(id),folder);else index.folders.remove(Long.toString(id));
+            index.selected=folder;
+            if(hide)index.folders.put(Long.toString(id),"*".equals(folder)?"":folder);else index.folders.remove(Long.toString(id));
             index.save(editor);
         }catch(Exception failure){index=null;folder="";error();populate();return;}
         }else if(hide)return;
