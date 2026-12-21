@@ -318,8 +318,55 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
 
 
+    private final Paint rosePaint=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final android.graphics.Matrix roseMatrix=new android.graphics.Matrix();
+    private float roseX=Float.NaN, roseTarget=Float.NaN;
+    private android.animation.ValueAnimator roseSlide;
+    private boolean roseEnabled;
+    private int roseDuration;
+    void refreshRose(){
+        roseEnabled=DGramPalette.active() && DGramPalette.glassStrength()>0;
+        roseDuration=Math.max(80,Math.min(450,DGramPalette.setting("speed",210)));
+        int accent=Theme.getColor(Theme.key_glass_tabSelected,resourcesProvider)&0xffffff;
+        int alpha=56+DGramPalette.glassStrength();
+        rosePaint.setShader(new android.graphics.RadialGradient(0,0,1,accent|(alpha<<24),accent,android.graphics.Shader.TileMode.CLAMP));
+        if(roseSlide!=null)roseSlide.cancel();
+        roseX=roseTarget=Float.NaN;
+        invalidate();
+    }
+    @Override protected void onAttachedToWindow(){super.onAttachedToWindow();refreshRose();}
+    @Override protected void onDetachedFromWindow(){
+        if(roseSlide!=null)roseSlide.cancel();
+        super.onDetachedFromWindow();
+    }
+    private void drawRose(Canvas canvas){
+        if(!roseEnabled)return;
+        View selected=findSelectedTab();
+        if(selected==null || selected.getWidth()==0)return;
+        float x=selected.getX()+selected.getWidth()/2f;
+        if(x!=roseTarget){
+            if(roseSlide!=null)roseSlide.cancel();
+            roseTarget=x;
+            if(Float.isNaN(roseX) || !org.telegram.messenger.SharedConfig.animationsEnabled())roseX=x;
+            else {
+                roseSlide=android.animation.ValueAnimator.ofFloat(roseX,x);
+                roseSlide.setDuration(roseDuration);
+                roseSlide.setInterpolator(new android.view.animation.DecelerateInterpolator());
+                roseSlide.addUpdateListener(v->{roseX=(float)v.getAnimatedValue();invalidate();});
+                roseSlide.start();
+            }
+        }
+        float h=getHeight()-getPaddingTop()-getPaddingBottom();
+        if(h<=0)return;
+        float w=selected.getWidth();
+        roseMatrix.setScale(w*.63f,h*.82f);
+        roseMatrix.postTranslate(roseX,getPaddingTop()+h*.5f);
+        rosePaint.getShader().setLocalMatrix(roseMatrix);
+        canvas.drawRoundRect(getPaddingLeft(),getPaddingTop(),getWidth()-getPaddingRight(),getHeight()-getPaddingBottom(),h*.42f,h*.42f,rosePaint);
+    }
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
+        if(!drawCustomSelector)drawRose(canvas);
         if (drawCustomSelector) {
             final float x = animatedLongSelectedViewCenterX + animatedLongSelectedViewOffsetX;
             final float sWidth = getInterpolatedWidthByX(x, this);

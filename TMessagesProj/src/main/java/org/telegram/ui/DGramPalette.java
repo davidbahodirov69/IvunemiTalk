@@ -22,7 +22,7 @@ public final class DGramPalette {
     static void reset() {
         SharedPreferences.Editor editor = MessagesController.getGlobalMainSettings().edit();
         for (String key : KEYS) editor.remove("dgram.palette." + key).remove("dgram.style."+key);
-        editor.remove("dgram.glass").remove("dgram.radius").remove("dgram.speed");
+        editor.remove("dgram.glassOpacity").remove("dgram.glass").remove("dgram.radius").remove("dgram.speed");
         editor.apply();
     }
     static DGramStyle style(int i){
@@ -34,6 +34,18 @@ public final class DGramPalette {
         e.putString("dgram.palette."+KEYS[i],style.colors[0]).putString("dgram.style."+KEYS[i],style.toString());
     }
     static int setting(String name,int fallback){return MessagesController.getGlobalMainSettings().getInt("dgram."+name,fallback);}
+    public static boolean active(){
+        return Theme.getActiveTheme()!=null && "dgram.attheme".equals(Theme.getActiveTheme().assetName);
+    }
+    public static int glassStrength(){
+        return economy() || android.os.Build.VERSION.SDK_INT<31 ? 0 : Math.min(100,Math.max(0,setting("glass",38)));
+    }
+    public static int glassTint(int base){
+        int amount=glassStrength();
+        int opacity=Math.max(0,Math.min(100,setting("glassOpacity",68)));
+        int alpha=amount==0?255:Math.min(249,Math.max(112,124+opacity*131/100-amount*55/100));
+        return (base&0xffffff)|(alpha<<24);
+    }
     public static int mediaSurface(int fallback, float tint){
         if(Theme.getActiveTheme()==null || !"dgram.attheme".equals(Theme.getActiveTheme().assetName))return fallback;
         int surface=Theme.getColor(Theme.key_windowBackgroundGray)|0xff000000;

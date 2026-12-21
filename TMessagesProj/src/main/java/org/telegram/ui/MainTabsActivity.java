@@ -329,6 +329,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     @Override
     public void onResume() {
         super.onResume();
+        if(tabsViewBackground!=null)tabsViewBackground.setRadius(dp(DGramPalette.active()?DGramPalette.setting("radius",22):21));
+        if(tabsView!=null)tabsView.refreshRose();
         blur3_updateColors();
         checkContactsTabBadge();
         checkUnreadCount(true);
@@ -434,7 +436,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         iBlur3FactoryGlass.setLiquidGlassEffectAllowed(true);
 
         tabsViewBackground = iBlur3FactoryGlass.create(tabsView, BlurredBackgroundProviderImpl.mainTabs(resourceProvider));
-        tabsViewBackground.setRadius(dp(21));
+        tabsViewBackground.setRadius(dp(DGramPalette.active()?DGramPalette.setting("radius",22):21));
         tabsViewBackground.setPadding(dp(DialogsActivity.MAIN_TABS_MARGIN - 0.334f));
         tabsView.setBackground(tabsViewBackground);
 
@@ -1412,7 +1414,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     @Nullable
     private GlassSourceRenderNode getActiveTabSource() {
         final GlassSettings settings = GlassEngine.getCurrentGlassSettings();
-        if (!settings.isBlurEnabled) {
+        if (!settings.isBlurEnabled || (DGramPalette.active() && DGramPalette.glassStrength()==0)) {
             return null;
         }
         return settings.isLiquidGlassEnabled && Build.VERSION.SDK_INT >= 33 ? iBlur3SourceTabGlass : iBlur3SourceTabFrosted;
