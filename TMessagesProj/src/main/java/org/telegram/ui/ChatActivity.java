@@ -7016,6 +7016,10 @@ public class ChatActivity extends BaseFragment implements
                         wasManualScroll = true;
                         scrollingChatListView = true;
                     } else if (newState == RecyclerView.SCROLL_STATE_DRAGGING) {
+                        if(chatActivityEnterView!=null && DGramSettingsActivity.flag("hideKeyboardOnScroll",false)
+                                && chatActivityEnterView.getEditField()!=null && chatActivityEnterView.getEditField().hasFocus()){
+                            chatActivityEnterView.closeKeyboard();
+                        }
                         pollHintCell = null;
                         wasManualScroll = true;
                         scrollingFloatingDate = true;

@@ -59,38 +59,106 @@ public class DGramSettingsActivity extends RosePage {
         if (body != null) populate();
     }
     @Override String title() { return "Настройки DGram"; }
+    private String query="";
+    private final java.util.LinkedHashMap<LinearLayout,android.view.View> sections=new java.util.LinkedHashMap<>();
+    private LinearLayout section(String title){
+        LinearLayout result=card(title);
+        sections.put(result,body.getChildAt(body.getChildCount()-2));
+        return result;
+    }
+    private static String normalize(String s){
+        return s.toLowerCase(java.util.Locale.ROOT).replace('ё','е').trim();
+    }
+    private void filterSettings(){
+        int visible=0;
+        for(LinearLayout group:sections.keySet()){
+            android.widget.TextView heading=(android.widget.TextView)sections.get(group);
+            String prefix=normalize(heading.getText().toString());
+            int count=0;
+            android.view.View divider=null;
+            for(int i=0;i<group.getChildCount();i++){
+                android.view.View item=group.getChildAt(i);
+                if(!(item instanceof LinearLayout)){divider=item;divider.setVisibility(android.view.View.GONE);continue;}
+                LinearLayout labels=(LinearLayout)((LinearLayout)item).getChildAt(0);
+                StringBuilder entry=new StringBuilder(prefix);
+                for(int n=0;n<labels.getChildCount();n++)entry.append(' ').append(((android.widget.TextView)labels.getChildAt(n)).getText());
+                if(item.getTag() instanceof String)entry.append(' ').append(item.getTag());
+                String haystack=normalize(entry.toString());
+                boolean match=true;
+                for(String token:normalize(query).split("\\s+"))if(!haystack.contains(token)){match=false;break;}
+                item.setVisibility(match?android.view.View.VISIBLE:android.view.View.GONE);
+                if(match){
+                    if(count++>0 && divider!=null)divider.setVisibility(android.view.View.VISIBLE);
+                    visible++;
+                }
+                divider=null;
+            }
+            group.setVisibility(count>0?android.view.View.VISIBLE:android.view.View.GONE);
+            heading.setVisibility(group.getVisibility());
+        }
+        empty.setVisibility(visible==0?android.view.View.VISIBLE:android.view.View.GONE);
+    }
+    private android.widget.TextView empty;
+    static boolean flag(String name,boolean fallback){return prefs().getBoolean("dgram."+name,fallback);}
+    private void toggle(LinearLayout group,String label,String hint,String key,boolean fallback){
+        boolean checked=flag(key,fallback);
+        row(group,label,hint,checked,()->{prefs().edit().putBoolean("dgram."+key,!checked).apply();populate();});
+    }
     @Override void populate() {
         body.removeAllViews();
-        brand(card(null), "Оформление и функции");
-        LinearLayout design = card("Оформление");
-        row(design,"DGram Studio","Палитра, градиенты, стекло и сохранённые темы",null,()->presentFragment(new DGramStudio()));
-        row(design,"Экономия ресурсов","Отключает подсветку панелей и волны в переписке",DGramPalette.economy(),()->{
+        sections.clear();
+        android.widget.EditText search=new android.widget.EditText(body.getContext());
+        search.setHint("Поиск по настройкам DGram");
+        search.setSingleLine();
+        search.setTextColor(ink);
+        search.setHintTextColor(muted);
+        search.setText(query);
+        search.setSelection(query.length());
+        search.setSaveEnabled(false);
+        search.setPadding(org.telegram.messenger.AndroidUtilities.dp(16),org.telegram.messenger.AndroidUtilities.dp(12),org.telegram.messenger.AndroidUtilities.dp(16),org.telegram.messenger.AndroidUtilities.dp(12));
+        card(null).addView(search,-1,-2);
+        empty=label("Настройки не найдены",15,muted,false);
+        body.addView(empty);
+        LinearLayout design=section("Внешний вид");
+        LinearLayout lock=section("Конфиденциальность");
+        LinearLayout dialogs=section("Чаты");
+        LinearLayout vault=section("Скрытые папки");
+        LinearLayout chats=section("Переводчик");
+        LinearLayout media=section("Медиа");
+        LinearLayout gestures=section("Жесты");
+        LinearLayout animation=section("Анимации");
+        LinearLayout performance=section("Производительность");
+        LinearLayout info=section("Дополнительные функции");
+        row(dialogs,"Папки","Создание, название, значок, цвет и порядок",null,()->presentFragment(new DGramFolders(null)));
+        toggle(gestures,"Ответ свайпом","В переписке","swipe",true);
+        toggle(gestures,"Скрывать клавиатуру при прокрутке","При ручной прокрутке сообщений","hideKeyboardOnScroll",false);
+        toggle(lock,"Скрыть счётчик чатов","Убирает число непрочитанных на нижней панели","hideChatCounter",false);
+        toggle(lock,"Скрыть подсказку контактов","Убирает знак разрешений с вкладки «Контакты»","hideContactBadge",false);
+        row(design,"DGram Studio","Палитра, градиенты, стекло и сохранённые темы",null,()->presentFragment(new DGramStudio())).setTag("HEX цвет пузырьки прозрачность интенсивность Liquid Glass радиус переходы избранное импорт экспорт Black Rose");
+        row(performance,"Экономия ресурсов","Отключает подсветку панелей и волны в переписке",DGramPalette.economy(),()->{
             prefs().edit().putBoolean("dgram.economy",!DGramPalette.economy()).apply();populate();
         });
-        row(design,"Хранилище и автоочистка","Лимит кеша и сроки хранения на устройстве",null,()->presentFragment(new CacheControlActivity()));
+        row(performance,"Хранилище и автоочистка","Лимит кеша и сроки хранения на устройстве",null,()->presentFragment(new CacheControlActivity()));
         row(design, "Темы, фон и скругления", null, null, () -> select(1));
-        row(design, "Кнопки чатов слева", null, leftButtons(), () -> select(11));
-        row(design, "Анимации переходов", null, SharedConfig.animationsEnabled(), () -> select(2));
-        row(design, "Главный экран", "Вкладки, папки, аватарки и кнопки", null, () -> select(3));
+        row(gestures, "Кнопки чатов слева", null, leftButtons(), () -> select(11));
+        row(animation, "Анимации переходов", null, SharedConfig.animationsEnabled(), () -> select(2));
+        row(dialogs, "Главный экран", "Вкладки, папки, аватарки и кнопки", null, () -> select(3));
         row(design, "Сбросить оформление", "Сбросить палитру, стекло и анимацию панелей", null, () ->
             showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Вернуть стандартное оформление DGram?")
             .setPositiveButton("Восстановить",(d,w)->{DGramPalette.reset(); applyRose();})
             .setNegativeButton("Отмена",null).create()));
-        LinearLayout media = card("Качество медиа");
         row(media, "Фото без сжатия", "Оригинал по умолчанию. Другие клиенты могут показать файл. Сохраняются и метаданные фото.", originalPhotos(), () -> select(6));
         row(media, "Видеосообщения", "Разрешение, частота и битрейт", null, () -> select(4));
         row(media, "Голосовые", "Запись и шумоподавление", null, () -> select(5));
-        row(media,"DGram Media","Разрешение, FPS и битрейт видео",null,()->presentFragment(new DGramMedia()));
+        row(media,"DGram Media","Разрешение, FPS и битрейт видео",null,()->presentFragment(new DGramMedia())).setTag("кружки камера микрофон битрейт частота Opus RNNoise шумоподавление");
         row(media, "Сжатие видео", VIDEO[videoPreset()], null, () -> select(7));
-        LinearLayout chats = card("Переписка");
-        row(chats, "DGram Translate", "Языки и загруженные пакеты", null, () -> presentFragment(new DGramLanguages(currentAccount,0)));
+        row(chats, "DGram Translate", "Языки и загруженные пакеты", null, () -> presentFragment(new DGramLanguages(currentAccount,0))).setTag("автоперевод оригинал черновик язык загрузить удалить Wi-Fi перевод входящих исходящих");
         row(chats, "Локальный перевод", "Перевод на устройстве. Загрузка пакетов по Wi-Fi", localTranslation(), () -> select(8));
-        row(chats, "Скрытые чаты", "Код приложения защищает список только на этом устройстве", null, () -> select(9));
-        row(chats, "Скрыть замок Vault", "Удерживайте заголовок DGram над чатами для входа с проверкой доступа", DGramVaultActivity.hideIcon(), () -> {
+        row(vault, "Скрытые чаты", "Код приложения защищает список только на этом устройстве", null, () -> select(9));
+        row(vault, "Скрыть замок Vault", "Удерживайте заголовок DGram над чатами для входа с проверкой доступа", DGramVaultActivity.hideIcon(), () -> {
             prefs().edit().putBoolean("dgram.vault.hideIcon", !DGramVaultActivity.hideIcon()).apply();
             populate();
         });
-        LinearLayout lock = card("Защита DGram");
         boolean hasCode = !SharedConfig.passcodeHash.isEmpty();
         row(lock, "Код приложения", hasCode ? "Изменить код или время автоблокировки" : "Создать PIN или пароль",
             null, () -> presentFragment(PasscodeActivity.determineOpenFragment()));
@@ -111,7 +179,6 @@ public class DGramSettingsActivity extends RosePage {
                 });
             }
         }
-        LinearLayout info = card("Приложение");
         row(info, "Обновления DGram", "Версии и установка", null, () -> presentFragment(new DGramUpdates()));
         row(info, "О DGram", "Неофициальный клиент Telegram", null, () -> {
             try {
@@ -120,6 +187,12 @@ public class DGramSettingsActivity extends RosePage {
                 showDialog(new AlertDialog.Builder(a).setTitle("DGram").setMessage("Неофициальный клиент Telegram\nВерсия "+p.versionName+" ("+p.versionCode+")\nTelegram for Android · GNU GPL v2 или новее")
                     .setPositiveButton("Закрыть", null).create());
             } catch (android.content.pm.PackageManager.NameNotFoundException ignored) {}
+        });
+        filterSettings();
+        search.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+            public void onTextChanged(CharSequence s,int start,int before,int count){}
+            public void afterTextChanged(android.text.Editable s){query=s.toString();filterSettings();}
         });
     }
 

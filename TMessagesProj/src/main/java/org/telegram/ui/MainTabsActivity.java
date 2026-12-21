@@ -349,6 +349,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             tabs[INDEX_CONTACTS].setCounter(null, true, false);
             return;
         }
+        if(DGramSettingsActivity.flag("hideContactBadge",false)){
+            tabs[INDEX_CONTACTS].setCounter(null,true,false);
+            return;
+        }
         final boolean hasPermission = ContactsController.hasContactsPermission();
         if (hasPermission) {
             MessagesController.getGlobalNotificationsSettings().edit().putBoolean("askAboutContacts2", true).apply();
@@ -475,7 +479,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
 
         final int unreadCount = DGramFolders.badge(currentAccount,null,MessagesStorage.getInstance(currentAccount).getMainUnreadCount());
-        if (unreadCount > 0) {
+        if (unreadCount > 0 && !DGramSettingsActivity.flag("hideChatCounter",false)) {
             final String unreadCountFmt = LocaleController.formatNumber(unreadCount, ',');
             tabs[INDEX_CHATS].setCounter(unreadCountFmt, false, animated);
         } else {
