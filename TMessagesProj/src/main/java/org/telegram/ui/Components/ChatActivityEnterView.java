@@ -7066,7 +7066,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         });
         messageEditTextContainer.addView(botCommandsMenuButton, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 32, Gravity.BOTTOM | Gravity.LEFT, 8, 6, 8, 6));
         AndroidUtilities.updateViewVisibilityAnimated(botCommandsMenuButton, false, 1f, false);
-        botCommandsMenuButton.setExpanded(true, false);
+        botCommandsMenuButton.setExpanded(!org.telegram.ui.DGramSettingsActivity.compactBotMenu(), false);
     }
 
     private void createBotWebViewButton() {
@@ -7217,7 +7217,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
         if (botCommandsMenuButton != null) {
             boolean wasExpanded = botCommandsMenuButton.expanded;
-            botCommandsMenuButton.setExpanded(shouldBeExpanded, true);
+            botCommandsMenuButton.setExpanded(shouldBeExpanded && !org.telegram.ui.DGramSettingsActivity.compactBotMenu(), true);
             if (wasExpanded != botCommandsMenuButton.expanded) {
                 beginDelayedTransition();
             }

@@ -179,7 +179,12 @@ final class DGramChat {
                 if(!active(id) || page.getDialogId()!=dialog || !DGramSettingsActivity.localTranslation() ||
                     !target.equals(DGramLanguages.draftTarget(account,dialog)) || !TextUtils.equals(original,field.getFieldText()))return;
                 if(!result.isSuccessful() || TextUtils.isEmpty(result.getResult())){
-                    hint("Не удалось перевести на устройстве");return;
+                    page.showDialog(new AlertDialog.Builder(page.getParentActivity()).setTitle("Перевод не выполнен")
+                        .setMessage("Проверьте Wi-Fi и наличие пакетов "+source+" → "+target+". Текст черновика сохранён.")
+                        .setPositiveButton("Повторить",(d,i)->{
+                            if(active(id) && page.getDialogId()==dialog && TextUtils.equals(original,field.getFieldText()))draft(field);
+                        }).setNegativeButton("Отмена",null).create());
+                    return;
                 }
                 String translated=result.getResult();
                 page.showDialog(new AlertDialog.Builder(page.getParentActivity()).setTitle("Перевод · "+source+" → "+target)

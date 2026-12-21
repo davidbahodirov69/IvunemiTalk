@@ -99,6 +99,7 @@ public class DGramSettingsActivity extends RosePage {
         empty.setVisibility(visible==0?android.view.View.VISIBLE:android.view.View.GONE);
     }
     private android.widget.TextView empty;
+    public static boolean compactBotMenu(){return flag("compactBot",true);}
     static int counterMode(){
         int mode=prefs().getInt("dgram.counterMode",flag("hideChatCounter",false)?2:0);
         return mode>=0 && mode<3?mode:0;
@@ -134,6 +135,7 @@ public class DGramSettingsActivity extends RosePage {
         LinearLayout performance=section("Производительность");
         LinearLayout info=section("Дополнительные функции");
         row(dialogs,"Папки","Создание, название, значок, цвет и порядок",null,()->presentFragment(new DGramFolders(null)));
+        toggle(dialogs,"Компактная кнопка бота","Оставляет значок меню вместо широкой надписи у поля ввода","compactBot",true);
         row(dialogs,"Фильтр сообщений","Локальные фразы, регистр и сворачивание текста",null,()->presentFragment(new DGramFilters(currentAccount,0)));
         toggle(gestures,"Двойное нажатие по входящим","Быстрая реакция","doubleIn",true);
         toggle(gestures,"Двойное нажатие по исходящим","Быстрая реакция","doubleOut",true);
@@ -145,7 +147,7 @@ public class DGramSettingsActivity extends RosePage {
             showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Счётчик чатов")
                 .setItems(counters,(d,i)->{prefs().edit().putInt("dgram.counterMode",i).apply();populate();}).create()));
         toggle(lock,"Скрыть подсказку контактов","Убирает знак разрешений с вкладки «Контакты»","hideContactBadge",false);
-        row(design,"DGram Studio","Палитра, градиенты, стекло и сохранённые темы",null,()->presentFragment(new DGramStudio())).setTag("HEX цвет пузырьки прозрачность интенсивность Liquid Glass радиус переходы избранное импорт экспорт Black Rose");
+        row(design,"DGram Studio","Палитра, градиенты, стекло и сохранённые темы",null,()->presentFragment(new DGramStudio())).setTag("HEX цвет пузырьки прозрачность интенсивность край обводка тонировка Liquid Glass радиус переходы избранное импорт экспорт Black Rose");
         row(performance,"Экономия ресурсов","Отключает подсветку панелей и волны в переписке",DGramPalette.economy(),()->{
             prefs().edit().putBoolean("dgram.economy",!DGramPalette.economy()).apply();populate();
         });

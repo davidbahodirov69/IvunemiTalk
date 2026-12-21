@@ -56,6 +56,9 @@ public final class DGramLanguages extends RosePage {
         row(group,title,sub,state,()->{prefs().edit().putBoolean(id,!state).apply();populate();});
     }
     private final RemoteModelManager models = RemoteModelManager.getInstance();
+    private final Set<String> failures=new HashSet<>(),deleting=new HashSet<>();
+    private boolean installedOnly;
+    private String previousQuery="";
     private final Set<String> available = new HashSet<>(), busy = new HashSet<>();
     private final List<String> languages = new ArrayList<>(TranslateLanguage.getAllLanguages());
     private LinearLayout list;
@@ -70,7 +73,12 @@ public final class DGramLanguages extends RosePage {
     }
     public DGramLanguages(int account,long dialog) {
         key = key(account,dialog);
-        Collections.sort(languages,(a,b)->name(a).compareToIgnoreCase(name(b)));
+        final List<String> priority=Arrays.asList("ru","ko","en","zh","uz");
+        Collections.sort(languages,(a,b)->{
+            int left=priority.indexOf(a),right=priority.indexOf(b);
+            if(left<0 && right<0)return name(a).compareToIgnoreCase(name(b));
+            return Integer.compare(left<0?priority.size():left,right<0?priority.size():right);
+        });
     }
     public static String target(int account,long dialog,String fallback) {
         android.content.SharedPreferences p=MessagesController.getGlobalMainSettings();
@@ -82,6 +90,7 @@ public final class DGramLanguages extends RosePage {
     }
     @Override String title() { return "DGram Translate"; }
     @Override void populate() {
+        if(search!=null)previousQuery=search.getText().toString();
         body.removeAllViews();
         boolean global=key.equals(key(0,0));
         LinearLayout controls=card("На устройстве");
@@ -99,11 +108,14 @@ public final class DGramLanguages extends RosePage {
         row(header, global ? "Как в Telegram" : "Использовать общий язык", "Сбросить выбор",null,()->choose(null));
         search=new EditText(body.getContext());
         search.setHint("Язык или код");
+        search.setText(previousQuery);
+        search.setSelection(previousQuery.length());
         search.setSingleLine();
         search.setTextColor(ink);
         search.setHintTextColor(muted);
         search.setPadding(dp(16),dp(14),dp(16),dp(14));
         header.addView(search,-1,-2);
+        row(header,"Только установленные","Включая базовый английский",installedOnly,()->{installedOnly=!installedOnly;populate();});
         list=card("Языки и пакеты");
         search.addTextChangedListener(new TextWatcher(){
             public void beforeTextChanged(CharSequence s,int start,int count,int after){}
@@ -147,23 +159,33 @@ public final class DGramLanguages extends RosePage {
         String q=search.getText().toString().trim().toLowerCase(Locale.ROOT);
         list.removeAllViews();
         for(String code:languages){
+            if(installedOnly && !"en".equals(code) && !available.contains(code) && !busy.contains(code) && !failures.contains(code))continue;
             Locale l=Locale.forLanguageTag(code);
             String terms=name(code)+" "+l.getDisplayLanguage(l)+" "+l.getDisplayLanguage(Locale.ENGLISH)+" "+code;
             if(!terms.toLowerCase(Locale.ROOT).contains(q)) continue;
-            String state=code.equals("en")?"Базовый язык":busy.contains(code)?"Обработка…":available.contains(code)?"Загружен":"По запросу";
+            String state=code.equals("en")?"Базовый язык":busy.contains(code)?(deleting.contains(code)?"Удаление…":"Ожидание Wi-Fi или загрузка…"):failures.contains(code)?"Ошибка · повторить":available.contains(code)?"Загружен":"По запросу";
             LinearLayout entry=row(list,(code.equals(selected)?"✓  ":"")+name(code),code+" · "+state,null,()->options(code));
             entry.setPadding(dp(16),dp(5),dp(16),dp(5));
+            if(busy.contains(code)){
+                ProgressBar progress=new ProgressBar(body.getContext());
+                progress.setIndeterminate(true);
+                entry.addView(progress,0,new LinearLayout.LayoutParams(dp(24),dp(24)));
+            }
         }
         if(list.getChildCount()==0) row(list,"Язык не найден","Показаны языки локального перевода ML Kit",null,null);
     }
     private void options(String code) {
         if(busy.contains(code)) return;
         boolean remove=available.contains(code);
+        String operation=remove?"Удалить пакет":"Скачать пакет по Wi-Fi";
+        if(failures.contains(code))operation=remove?"Повторить удаление":"Повторить загрузку по Wi-Fi";
         String[] actions=code.equals("en")?new String[]{"Выбрать"}:
-            new String[]{"Выбрать",remove?"Удалить пакет":"Скачать пакет по Wi-Fi"};
+            new String[]{"Выбрать",operation};
         showDialog(new AlertDialog.Builder(getParentActivity()).setTitle(name(code)).setItems(actions,(d,i)->{
             if(i==0){ choose(code); return; }
             if(!busy.add(code)) return;
+            failures.remove(code);
+            if(remove)deleting.add(code);
             render();
             TranslateRemoteModel m=new TranslateRemoteModel.Builder(code).build();
             com.google.android.gms.tasks.Task<Void> task=remove?models.deleteDownloadedModel(m):
@@ -171,7 +193,14 @@ public final class DGramLanguages extends RosePage {
             task.addOnCompleteListener(t->{
                 busy.remove(code);
                 if(destroyed) return;
-                if(!t.isSuccessful()) toast("Не удалось изменить пакет");
+                deleting.remove(code);
+                if(!t.isSuccessful()){
+                    failures.add(code);
+                    toast(remove?"Не удалось удалить пакет":"Проверьте Wi-Fi и свободное место");
+                }else{
+                    if(remove)available.remove(code);else available.add(code);
+                    toast(remove?"Пакет удалён":"Пакет готов к переводу");
+                }
                 render();
                 refresh();
             });
