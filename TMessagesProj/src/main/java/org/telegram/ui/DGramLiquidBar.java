@@ -19,6 +19,7 @@ final class DGramLiquidBar extends LayerDrawable {
     private final MainTabsLayout host;
     private final Paint fill=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint rim=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final android.graphics.Matrix lightTransform=new android.graphics.Matrix();
     private final RectF pill=new RectF();
     private final SpringAnimation travel=new SpringAnimation(new FloatValueHolder(0f));
     private final SpringAnimation lift=new SpringAnimation(new FloatValueHolder(0f));
@@ -71,6 +72,7 @@ final class DGramLiquidBar extends LayerDrawable {
         travel.setSpring(new SpringForce(0f).setStiffness(stiffness).setDampingRatio(1f-.41f*bounce));
         lift.setSpring(new SpringForce(0f).setStiffness(680f).setDampingRatio(1f-.37f*bounce));
         lastHeight=0;
+        lightTransform.reset();
         failed=false;
         invalidateSelf();
     }
@@ -165,6 +167,11 @@ final class DGramLiquidBar extends LayerDrawable {
         fill.setAlpha(Math.min(255,Math.round((192+48*pressure)*glow)));
         canvas.drawRoundRect(pill,radius,radius,fill);
         if(glint>0){
+            // Move the reflection across the capsule as it accelerates and settles.
+            // Use the existing spring velocity and a cached gradient, including on pre-33 devices.
+            float drift=animate?Math.max(-1f,Math.min(1f,speed/Math.max(1f,width*6f))):0;
+            lightTransform.setTranslate(x-halfW+halfW*.36f*drift,animate?-pressure*height*.09f:0);
+            rim.getShader().setLocalMatrix(lightTransform);
             rim.setStrokeWidth(Math.max(1f,host.getResources().getDisplayMetrics().density*(.48f+.35f*pressure)));
             rim.setAlpha(Math.min(255,Math.round(glint*(155+75*pressure))));
             canvas.drawRoundRect(pill,radius,radius,rim);
