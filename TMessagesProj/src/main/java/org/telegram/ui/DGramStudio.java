@@ -70,6 +70,10 @@ final class DGramStudio extends RosePage {
         }catch(Exception bad){Toast.makeText(body.getContext(),"Проверьте код палитры DGram",Toast.LENGTH_SHORT).show();}
     }
     interface Picker { void accept(int value); }
+    private void effect(LinearLayout group,String name,String key,int fallback){
+        slider(group,name,0,100,DGramPalette.setting(key,fallback),
+            v->prefs.edit().putInt("dgram."+key,v).apply());
+    }
     private void slider(LinearLayout group,String name,int min,int max,int value,Picker changed){
         TextView title=label(name+" · "+value,14,ink,false);title.setPadding(dp(16),dp(8),0,0);group.addView(title);
         SeekBar bar=new SeekBar(body.getContext());bar.setMax(max-min);bar.setProgress(value-min);
@@ -100,6 +104,11 @@ final class DGramStudio extends RosePage {
         row(card("Пресеты"),"Black Rose","Прежняя палитра DGram",null,
             () -> restore(DGramPalette.blackRosePreset()));
         LinearLayout glass=card("Панели DGram");
+        boolean enabled=prefs.getBoolean("dgram.glassEnabled",true);
+        row(glass,"Liquid Glass","Панель и ввод. Экономичный режим имеет приоритет.",enabled,()->{
+            prefs.edit().putBoolean("dgram.glassEnabled",!enabled).apply();
+            populate();
+        });
         String[] outline={"Мягкий блик","Ровная линия","Без обводки"};
         row(glass,"Край стекла",outline[DGramPalette.rimMode()],null,()->
             showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Край стекла")
@@ -115,6 +124,17 @@ final class DGramStudio extends RosePage {
             prefs.edit().putInt("dgram.radius",v).apply();glass.setBackground(new DGramFill(DGramPalette.style(1),dp(v),255));
         });
         slider(glass,"Переходы, мс",80,450,DGramPalette.setting("speed",210),v->prefs.edit().putInt("dgram.speed",v).apply());
+        LinearLayout optics=card("Капля на панели вкладок");
+        if(android.os.Build.VERSION.SDK_INT<33)row(optics,"Облегчённый режим","Для оптической линзы нужен Android 13 или новее.",null,null);
+        if(android.os.Build.VERSION.SDK_INT>=33){
+            effect(optics,"Дополнительное размытие","blur",44);
+            effect(optics,"Преломление","refraction",56);
+            effect(optics,"Увеличение","zoom",42);
+        }
+        effect(optics,"Растяжение","stretch",64);
+        effect(optics,"Пружина","spring",52);
+        effect(optics,"Блики","glint",68);
+        effect(optics,"Розовая подсветка","drop",72);
         LinearLayout saved=card("Мои палитры");
         row(saved,"Сохранить палитру","Только оформление, без данных аккаунта",null,()->{
             EditText input=new EditText(body.getContext());input.setSingleLine();input.setTextColor(ink);

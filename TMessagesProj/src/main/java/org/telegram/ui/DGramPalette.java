@@ -22,6 +22,8 @@ public final class DGramPalette {
     static void reset() {
         SharedPreferences.Editor editor = MessagesController.getGlobalMainSettings().edit();
         for (String key : KEYS) editor.remove("dgram.palette." + key).remove("dgram.style."+key);
+        editor.remove("dgram.glassEnabled");
+        for(String key:new String[]{"blur","zoom","refraction","stretch","spring","glint","drop","controls"})editor.remove("dgram."+key);
         editor.remove("dgram.rim").remove("dgram.glassOpacity").remove("dgram.glass").remove("dgram.radius").remove("dgram.speed");
         editor.apply();
     }
@@ -38,7 +40,7 @@ public final class DGramPalette {
         return Theme.getActiveTheme()!=null && "dgram.attheme".equals(Theme.getActiveTheme().assetName);
     }
     public static int glassStrength(){
-        return economy() || android.os.Build.VERSION.SDK_INT<31 ? 0 : Math.min(100,Math.max(0,setting("glass",38)));
+        return economy() || !MessagesController.getGlobalMainSettings().getBoolean("dgram.glassEnabled",true) || android.os.Build.VERSION.SDK_INT<31 ? 0 : Math.min(100,Math.max(0,setting("glass",38)));
     }
     public static int rimMode(){return Math.max(0,Math.min(2,setting("rim",0)));}
     public static int rim(boolean top){

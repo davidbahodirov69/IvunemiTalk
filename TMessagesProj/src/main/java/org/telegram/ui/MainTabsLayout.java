@@ -43,7 +43,8 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
     @Override
     public void getScrimOcclusions(Utilities.Callback<Path> shapes) {
-        if (getBackground() instanceof BlurredBackgroundDrawable) shapes.run(((BlurredBackgroundDrawable) getBackground()).getPath());
+        if(roseSurface!=null)shapes.run(roseSurface.getPath());
+        else if (getBackground() instanceof BlurredBackgroundDrawable) shapes.run(((BlurredBackgroundDrawable) getBackground()).getPath());
     }
 
 
@@ -318,56 +319,43 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
 
 
-    private final Paint rosePaint=new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final android.graphics.Matrix roseMatrix=new android.graphics.Matrix();
-    private float roseX=Float.NaN, roseTarget=Float.NaN;
-    private android.animation.ValueAnimator roseSlide;
-    private boolean roseEnabled;
-    private int roseDuration;
+    private DGramLiquidBar liquid;
+    private BlurredBackgroundDrawable roseSurface;
+    private boolean roseDragging,roseDown;
+    private float roseFinger,roseOrigin,roseOriginY;
+    private int roseSlop;
+    void installLiquidBar(BlurredBackgroundDrawable surface){
+        roseSurface=surface;
+        liquid=new DGramLiquidBar(this,surface);
+        int l=getPaddingLeft(),t=getPaddingTop(),r=getPaddingRight(),b=getPaddingBottom();
+        setBackground(liquid);
+        setPadding(l,t,r,b);
+        roseSlop=android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop();
+        refreshRose();
+    }
     void refreshRose(){
-        roseEnabled=DGramPalette.active() && DGramPalette.glassStrength()>0;
-        roseDuration=Math.max(80,Math.min(450,DGramPalette.setting("speed",210)));
-        int accent=Theme.getColor(Theme.key_glass_tabSelected,resourcesProvider)&0xffffff;
-        int alpha=56+DGramPalette.glassStrength();
-        rosePaint.setShader(new android.graphics.RadialGradient(0,0,1,accent|(alpha<<24),accent,android.graphics.Shader.TileMode.CLAMP));
-        if(roseSlide!=null)roseSlide.cancel();
-        roseX=roseTarget=Float.NaN;
+        if(liquid!=null)liquid.configure(Theme.getColor(Theme.key_glass_tabSelected,resourcesProvider));
         invalidate();
     }
     @Override protected void onAttachedToWindow(){super.onAttachedToWindow();refreshRose();}
     @Override protected void onDetachedFromWindow(){
-        if(roseSlide!=null)roseSlide.cancel();
+        roseDragging=roseDown=false;
+        if(liquid!=null)liquid.release();
         super.onDetachedFromWindow();
     }
-    private void drawRose(Canvas canvas){
-        if(!roseEnabled)return;
-        View selected=findSelectedTab();
-        if(selected==null || selected.getWidth()==0)return;
-        float x=selected.getX()+selected.getWidth()/2f;
-        if(x!=roseTarget){
-            if(roseSlide!=null)roseSlide.cancel();
-            roseTarget=x;
-            if(Float.isNaN(roseX) || !org.telegram.messenger.SharedConfig.animationsEnabled())roseX=x;
-            else {
-                roseSlide=android.animation.ValueAnimator.ofFloat(roseX,x);
-                roseSlide.setDuration(roseDuration);
-                roseSlide.setInterpolator(new android.view.animation.DecelerateInterpolator());
-                roseSlide.addUpdateListener(v->{roseX=(float)v.getAnimatedValue();invalidate();});
-                roseSlide.start();
-            }
+    @Override public void draw(@NonNull Canvas canvas){
+        if(liquid!=null && liquid.enabled()){
+            View selected=findSelectedTab();
+            float target=selected==null?Float.NaN:getCenterX(selected);
+            if(roseDragging)target=clampXToChildrenCenters(roseFinger,this);
+            else if(isInLongPress)target=animatedLongSelectedViewCenterX+animatedLongSelectedViewOffsetX;
+            liquid.follow(target,roseDown || isInLongPress);
         }
-        float h=getHeight()-getPaddingTop()-getPaddingBottom();
-        if(h<=0)return;
-        float w=selected.getWidth();
-        roseMatrix.setScale(w*.63f,h*.82f);
-        roseMatrix.postTranslate(roseX,getPaddingTop()+h*.5f);
-        rosePaint.getShader().setLocalMatrix(roseMatrix);
-        canvas.drawRoundRect(getPaddingLeft(),getPaddingTop(),getWidth()-getPaddingRight(),getHeight()-getPaddingBottom(),h*.42f,h*.42f,rosePaint);
+        super.draw(canvas);
     }
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
-        if(!drawCustomSelector)drawRose(canvas);
-        if (drawCustomSelector) {
+        if (drawCustomSelector && (liquid==null || !liquid.enabled())) {
             final float x = animatedLongSelectedViewCenterX + animatedLongSelectedViewOffsetX;
             final float sWidth = getInterpolatedWidthByX(x, this);
             final float sHeight = getHeight() - getPaddingTop() - getPaddingBottom();
@@ -663,6 +651,42 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
+        int action=ev.getActionMasked();
+        if(liquid!=null && liquid.enabled() && isEnabled()){
+            if(action==MotionEvent.ACTION_DOWN){
+                roseOrigin=roseFinger=ev.getX();
+                roseOriginY=ev.getY();
+                roseDown=findChildUnder(this,roseOrigin,roseOriginY)!=null;
+                roseDragging=false;
+                invalidate();
+            }else if(action==MotionEvent.ACTION_MOVE && roseDown && !isInLongPress && ev.getPointerCount()==1){
+                float dx=Math.abs(ev.getX()-roseOrigin);
+                if(!roseDragging && dx>roseSlop && dx>Math.abs(ev.getY()-roseOriginY)){
+                    MotionEvent cancel=MotionEvent.obtain(ev);
+                    cancel.setAction(MotionEvent.ACTION_CANCEL);
+                    clickHelper.onTouchEvent(this,cancel);
+                    super.dispatchTouchEvent(cancel);
+                    cancel.recycle();
+                    roseDragging=true;
+                    if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);
+                }
+                if(roseDragging){roseFinger=ev.getX();invalidate();return true;}
+            }
+        }
+        if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL || action==MotionEvent.ACTION_POINTER_DOWN){
+            boolean dragged=roseDragging;
+            roseDragging=roseDown=false;
+            invalidate();
+            if(dragged){
+                if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(false);
+                if(action==MotionEvent.ACTION_UP && isEnabled() && ev.getY()>=-roseSlop && ev.getY()<=getHeight()+roseSlop
+                        && ev.getX()>=-roseSlop && ev.getX()<=getWidth()+roseSlop){
+                    View found=findNearestVisibleChildByX(ev.getX(),this);
+                    if(found!=null && found.isEnabled())found.performClick();
+                }
+                return true;
+            }
+        }
         clickHelper.onTouchEvent(this, ev);
         return super.dispatchTouchEvent(ev);
     }
@@ -727,7 +751,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         return nearest;
     }
 
-    private static float getInterpolatedWidthByX(float x, ViewGroup parent) {
+    static float getInterpolatedWidthByX(float x, ViewGroup parent) {
         if (parent == null || parent.getChildCount() == 0) {
             return 0f;
         }
