@@ -192,6 +192,39 @@ final class DGramChat {
                 }
             }).create());
     }
+    private boolean canCalculate(ChatActivityEnterView field){
+        return field!=null && !busy && allowTemplates() && !page.isPaused() && page.getParentActivity()!=null
+            && !field.isEditingMessage() && !field.isRecordingAudioVideo();
+    }
+    private boolean plain(CharSequence value){
+        return !TextUtils.isEmpty(value) && value.length()<=160 && (!(value instanceof Spanned)
+            || ((Spanned)value).getSpans(0,value.length(),android.text.style.CharacterStyle.class).length==0);
+    }
+    void calculate(ChatActivityEnterView field){
+        if(!canCalculate(field)){hint("Вычисления в этом режиме недоступны");return;}
+        CharSequence value=field.getFieldText();
+        if(!plain(value)){hint("Введите выражение до 160 знаков без форматирования, например (12 + 3) × 2");return;}
+        String original=value.toString();
+        page.showDialog(new AlertDialog.Builder(page.getParentActivity()).setTitle("Вычисления в черновике")
+            .setItems(DGramCalculator.OPTIONS,(dialog,index)->{
+                if(!canCalculate(field))return;
+                String result;
+                try {result=DGramCalculator.convert(original,index);}
+                catch(IllegalArgumentException | ArithmeticException invalid){
+                    hint(index==8?"Введите время UTC в формате 2026-01-31 14:30":"Проверьте числа, скобки и деление на ноль");return;
+                }
+                page.showDialog(new AlertDialog.Builder(page.getParentActivity()).setTitle(DGramCalculator.OPTIONS[index])
+                    .setMessage(original+"\n→ "+result)
+                    .setNegativeButton("Отмена",null)
+                    .setPositiveButton("Заменить черновик",(d,i)->{
+                        if(!canCalculate(field))return;
+                        if(!plain(field.getFieldText()) || !TextUtils.equals(original,field.getFieldText())){
+                            hint("Черновик изменился");return;
+                        }
+                        field.setFieldText(result);
+                    }).create());
+            }).create());
+    }
     void draft(ChatActivityEnterView field){
         if(field==null || field.isEditingMessage() || field.isRecordingAudioVideo() || busy)return;
         int account=page.getCurrentAccount();

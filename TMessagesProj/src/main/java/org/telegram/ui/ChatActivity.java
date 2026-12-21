@@ -3831,6 +3831,7 @@ public class ChatActivity extends BaseFragment implements
                     roseChat.choose(ChatActivity.this::roseRedraw);
                     return;
                 }
+                if(id==0x444758 && roseChat!=null){roseChat.calculate(chatActivityEnterView);return;}
                 if(id==0x444757 && roseChat!=null){roseChat.gestures();return;}
                 if(id==0x444756 && roseChat!=null){presentFragment(new DGramFilters(currentAccount,dialog_id));return;}
                 if(id==0x444755 && roseChat!=null){roseChat.replies(chatActivityEnterView);return;}
@@ -4531,6 +4532,7 @@ public class ChatActivity extends BaseFragment implements
                 headerItem.lazilyAddSubItem(0x444753, R.drawable.msg_background, "Оформление DGram");
                 if(!isSecretChat() && !isPeerNoForwards() && !DGramVaultActivity.hidden(currentAccount,dialog_id))
                     headerItem.lazilyAddSubItem(0x444756,R.drawable.msg_folders,"Фильтр сообщений");
+                headerItem.lazilyAddSubItem(0x444758,R.drawable.msg_edit,"Вычисления в черновике");
                 headerItem.lazilyAddSubItem(0x444755,R.drawable.msg_edit,"Быстрые ответы DGram");
                 headerItem.lazilyAddSubItem(0x444754, R.drawable.msg_translate, "Перевести черновик");
             }
@@ -7574,12 +7576,13 @@ public class ChatActivity extends BaseFragment implements
                 if (searchingForUser && searchContainer != null && searchContainer.getVisibility() == View.VISIBLE) {
                     searchUserMessages(user, null);
                 } else {
+                    String mentionEnd = start == 0 && !user.bot && DGramSettingsActivity.flag("commaMention", false) ? ", " : " ";
                     if (UserObject.getPublicUsername(user) != null) {
-                        chatActivityEnterView.replaceWithText(start, len, "@" + UserObject.getPublicUsername(user) + " ", false);
+                        chatActivityEnterView.replaceWithText(start, len, "@" + UserObject.getPublicUsername(user) + mentionEnd, false);
                     } else {
                         String name = UserObject.getFirstName(user, false);
-                        Spannable spannable = new SpannableString(name + " ");
-                        spannable.setSpan(new URLSpanUserMention("" + user.id, 3), 0, spannable.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                        Spannable spannable = new SpannableString(name + mentionEnd);
+                        spannable.setSpan(new URLSpanUserMention("" + user.id, 3), 0, name.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                         chatActivityEnterView.replaceWithText(start, len, spannable, false);
                     }
                 }

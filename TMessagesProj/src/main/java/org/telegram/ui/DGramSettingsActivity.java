@@ -131,6 +131,7 @@ public class DGramSettingsActivity extends RosePage {
         LinearLayout lock=section("Конфиденциальность");
         toggle(lock,"Скрывать мой номер","В шапке настроек и строке телефона своего профиля. Не меняет видимость в Telegram.","hidePhoneNumber",false);
         LinearLayout dialogs=section("Чаты");
+        toggle(dialogs,"Запятая после упоминания","При выборе собеседника в начале сообщения","commaMention",false);
         toggle(dialogs,"Приветственный стикер","В пустой переписке при открытии чата","greetings",true);
         LinearLayout vault=section("Скрытые папки");
         LinearLayout chats=section("Переводчик");
