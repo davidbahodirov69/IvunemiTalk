@@ -1886,7 +1886,7 @@ public class NotificationsController extends BaseController implements Notificat
     }
 
     public String getShortStringForMessage(MessageObject messageObject, String[] userName, boolean[] preview) {
-        if (AndroidUtilities.needShowPasscode() || SharedConfig.isWaitingForPasscodeEnter) {
+        if (org.telegram.ui.DGramVaultActivity.hidden(currentAccount,messageObject.getDialogId()) || AndroidUtilities.needShowPasscode() || SharedConfig.isWaitingForPasscodeEnter) {
             return LocaleController.getString(R.string.NotificationHiddenMessage);
         }
         long dialogId = messageObject.messageOwner.dialog_id;
@@ -2582,7 +2582,7 @@ public class NotificationsController extends BaseController implements Notificat
     }
 
     private String getStringForMessage(MessageObject messageObject, boolean shortMessage, boolean[] text, boolean[] preview) {
-        if (AndroidUtilities.needShowPasscode() || SharedConfig.isWaitingForPasscodeEnter) {
+        if (org.telegram.ui.DGramVaultActivity.hidden(currentAccount,messageObject.getDialogId()) || AndroidUtilities.needShowPasscode() || SharedConfig.isWaitingForPasscodeEnter) {
             return LocaleController.getString(R.string.YouHaveNewMessage);
         }
         if (messageObject.isStoryPush || messageObject.isStoryMentionPush) {
@@ -4196,7 +4196,44 @@ public class NotificationsController extends BaseController implements Notificat
         return channelId;
     }
 
+    // Limit rendering to the current account's visible items, without changing delivery queues.
+    private final class VisiblePushes {
+        final ArrayList<MessageObject> messages;
+        final ArrayList<StoryNotification> stories;
+        final LongSparseArray<Integer> dialogs;
+        final int unread;
+        VisiblePushes(){
+            if(!org.telegram.ui.DGramVaultActivity.hasHidden(currentAccount)){
+                messages=pushMessages;
+                stories=storyPushMessages;
+                dialogs=pushDialogs;
+                unread=total_unread_count;
+                return;
+            }
+            messages=new ArrayList<>();
+            stories=new ArrayList<>();
+            dialogs=new LongSparseArray<>();
+            for(MessageObject m:pushMessages)
+                if(!org.telegram.ui.DGramVaultActivity.hidden(currentAccount,m.getDialogId()))messages.add(m);
+            for(StoryNotification n:storyPushMessages)
+                if(!org.telegram.ui.DGramVaultActivity.hidden(currentAccount,n.dialogId))stories.add(n);
+            int total=0;
+            for(int i=0;i<pushDialogs.size();i++){
+                long did=pushDialogs.keyAt(i);
+                if(DialogObject.isFolderDialogId(did) || org.telegram.ui.DGramVaultActivity.hidden(currentAccount,did))continue;
+                Integer value=pushDialogs.valueAt(i);
+                if(value!=null && value>0){dialogs.put(did,value);total+=value;}
+            }
+            unread=total;
+        }
+    }
+
     private void showOrUpdateNotification(boolean notifyAboutLast) {
+        final VisiblePushes visiblePushes=new VisiblePushes();
+        final ArrayList<MessageObject> pushMessages=visiblePushes.messages;
+        final ArrayList<StoryNotification> storyPushMessages=visiblePushes.stories;
+        final LongSparseArray<Integer> pushDialogs=visiblePushes.dialogs;
+        final int total_unread_count=visiblePushes.unread;
         if (!getUserConfig().isClientActivated() || pushMessages.isEmpty() && storyPushMessages.isEmpty() || !SharedConfig.showNotificationsForAllAccounts && currentAccount != UserConfig.selectedAccount) {
             dismissNotification();
             return;
@@ -4242,7 +4279,7 @@ public class NotificationsController extends BaseController implements Notificat
                 msg.peer_id = peer;
                 ArrayList<String> names = new ArrayList<>();
                 ArrayList<Object> avatars = new ArrayList<>();
-                parseStoryPushes(names, avatars);
+                parseStoryPushes(storyPushMessages, names, avatars);
                 if (SharedConfig.getDevicePerformanceClass() >= SharedConfig.PERFORMANCE_CLASS_AVERAGE) {
                     largeBitmap = loadMultipleAvatars(avatars);
                 }
@@ -4855,7 +4892,7 @@ public class NotificationsController extends BaseController implements Notificat
                     mBuilder.addAction(R.drawable.ic_ab_reply, LocaleController.getString(R.string.Reply), PendingIntent.getBroadcast(ApplicationLoader.applicationContext, 2, replyIntent, PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
                 }
             }
-            showExtraNotifications(mBuilder, detailText, dialog_id, topicId, chatName, vibrationPattern, ledColor, sound, configImportance, isDefault, isInApp, notifyDisabled, chatType);
+            showExtraNotifications(visiblePushes, mBuilder, detailText, dialog_id, topicId, chatName, vibrationPattern, ledColor, sound, configImportance, isDefault, isInApp, notifyDisabled, chatType);
             scheduleNotificationRepeat();
         } catch (Exception e) {
             FileLog.e(e);
@@ -4921,7 +4958,10 @@ public class NotificationsController extends BaseController implements Notificat
     }
 
     @SuppressLint("InlinedApi")
-    private void showExtraNotifications(NotificationCompat.Builder notificationBuilder, String summary, long lastDialogId, long lastTopicId, String chatName, long[] vibrationPattern, int ledColor, Uri sound, int importance, boolean isDefault, boolean isInApp, boolean isSilent, int chatType) {
+    private void showExtraNotifications(VisiblePushes visiblePushes, NotificationCompat.Builder notificationBuilder, String summary, long lastDialogId, long lastTopicId, String chatName, long[] vibrationPattern, int ledColor, Uri sound, int importance, boolean isDefault, boolean isInApp, boolean isSilent, int chatType) {
+        final ArrayList<MessageObject> pushMessages=visiblePushes.messages;
+        final ArrayList<StoryNotification> storyPushMessages=visiblePushes.stories;
+        final LongSparseArray<Integer> pushDialogs=visiblePushes.dialogs;
         FileLog.d("showExtraNotifications pushMessages.size()=" + pushMessages.size());
         if (Build.VERSION.SDK_INT >= 26) {
             notificationBuilder.setChannelId(validateChannelId(lastDialogId, lastTopicId, chatName, vibrationPattern, ledColor, sound, importance, isDefault, isInApp, isSilent, chatType));
@@ -5327,7 +5367,7 @@ public class NotificationsController extends BaseController implements Notificat
             if (dialogKey.story) {
                 ArrayList<String> names = new ArrayList<>();
                 ArrayList<Object> avatars = new ArrayList<>();
-                Pair<Integer, Boolean> pair = parseStoryPushes(names, avatars);
+                Pair<Integer, Boolean> pair = parseStoryPushes(storyPushMessages, names, avatars);
                 int storiesCount = pair.first;
                 boolean hidden = pair.second;
                 if (hidden) {
@@ -5860,7 +5900,7 @@ public class NotificationsController extends BaseController implements Notificat
         return name;
     }
 
-    private Pair<Integer, Boolean> parseStoryPushes(ArrayList<String> names, ArrayList<Object> avatars) {
+    private Pair<Integer, Boolean> parseStoryPushes(ArrayList<StoryNotification> storyPushMessages, ArrayList<String> names, ArrayList<Object> avatars) {
         int storiesCount = 0;
         boolean hidden = false;
         final int count = Math.min(3, storyPushMessages.size());

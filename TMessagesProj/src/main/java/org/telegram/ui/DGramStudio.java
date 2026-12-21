@@ -172,6 +172,24 @@ final class DGramStudio extends RosePage {
             }
         };
     }
+    private void movePoint(int delta){
+        int next=point+delta;
+        if(next<0 || next>=draft.colors.length)return;
+        String previous=draft.colors[point];
+        draft.colors[point]=draft.colors[next];
+        draft.colors[next]=previous;
+        point=next;
+        populate();
+    }
+    private void removePoint(){
+        if(draft.colors.length<=1)return;
+        String[] next=new String[draft.colors.length-1];
+        System.arraycopy(draft.colors,0,next,0,point);
+        System.arraycopy(draft.colors,point+1,next,point,next.length-point);
+        draft.colors=next;
+        point=Math.min(point,next.length-1);
+        populate();
+    }
     private void editor(){
         LinearLayout controls=card(DGramPalette.LABELS[selected]);
         Color.colorToHSV(Color.parseColor(draft.colors[point]),hsv);
@@ -195,6 +213,9 @@ final class DGramStudio extends RosePage {
             for(int j=0;j<draft.colors.length;j++){
                 int k=j;row(controls,(j==point?"✓  ":"")+"Цвет "+(j+1),draft.colors[j],null,()->{point=k;populate();});
             }
+            if(point>0)row(controls,"Сдвинуть цвет к началу",null,null,()->movePoint(-1));
+            if(point+1<draft.colors.length)row(controls,"Сдвинуть цвет к концу",null,null,()->movePoint(1));
+            if(draft.colors.length>1)row(controls,"Убрать выбранный цвет",null,null,this::removePoint);
             if(draft.colors.length<4)row(controls,draft.colors.length==1?"Градиент":"＋  Добавить цвет",null,null,()->{
                 int n=draft.colors.length;draft.colors=Arrays.copyOf(draft.colors,n+1);draft.colors[n]=DGramPalette.color(2);point=n;populate();
             });
@@ -207,12 +228,21 @@ final class DGramStudio extends RosePage {
         if(selected==1 || selected==7)slider(controls,"Непрозрачность",40,100,draft.alpha,v->{draft.alpha=v;refresh(false);});
         row(controls,"В избранное","Сохранить этот образец",null,()->{
             Set<String> fav=new HashSet<>(prefs.getStringSet("dgram.faves",Collections.emptySet()));
-            if(fav.size()<24){fav.add(draft.toString());prefs.edit().putStringSet("dgram.faves",fav).apply();populate();}
+            if(fav.size()>=24){Toast.makeText(body.getContext(),"В избранном уже 24 образца",Toast.LENGTH_SHORT).show();return;}
+            fav.add(draft.toString());prefs.edit().putStringSet("dgram.faves",fav).apply();populate();
         });
         for(String f:prefs.getStringSet("dgram.faves",Collections.emptySet())){
             DGramStyle saved=new DGramStyle(f);
             if(saved.colors.length>1 && !surface && selected!=3)continue;
-            row(controls,TextUtils.join(" · ",saved.colors),null,null,()->{draft=saved;point=0;populate();});
+            row(controls,TextUtils.join(" · ",saved.colors),"Нажмите для выбора, удерживайте для удаления",null,()->{draft=saved;point=0;populate();})
+                .setOnLongClickListener(v->{
+                    showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Убрать из избранного?")
+                        .setPositiveButton("Убрать",(d,i)->{
+                            Set<String> fav=new HashSet<>(prefs.getStringSet("dgram.faves",Collections.emptySet()));
+                            fav.remove(f);prefs.edit().putStringSet("dgram.faves",fav).apply();populate();
+                        }).setNegativeButton("Отмена",null).create());
+                    return true;
+                });
         }
         row(controls,"Сбросить цвет",null,null,()->{draft=DGramPalette.original(selected);point=0;populate();});
         row(controls,"Отмена",null,null,()->{selected=-1;populate();});
