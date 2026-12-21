@@ -1,6 +1,6 @@
 # DGram и AyuGram для Android
 
-Первичный срез DGram 66144eb. Обновление по коду 84e4521 приведено ниже. Сверка публичного перечня, без запуска APK. [README Android](https://github.com/AyuGram/AyuGram4A/blob/7013145676d36d82ee13c02a89f72097b7490dcd/README.md), [лицензия GPL-2.0](https://github.com/AyuGram/AyuGram4A/tree/7013145676d36d82ee13c02a89f72097b7490dcd), [gradle.properties](https://github.com/AyuGram/AyuGram4A/blob/7013145676d36d82ee13c02a89f72097b7490dcd/gradle.properties) указывает 9.6.6 (3362). В [GitHub Releases](https://github.com/AyuGram/AyuGram4A/releases) нет выпусков. В [официальном канале](https://t.me/s/AyuGramReleases) последняя найденная Android-сборка 20261104 основана на exteraGram 13.1.1. Связь этого APK с публичным коммитом не установлена. Учтены также заметки 20261005. Полный состав бинарной версии и всех унаследованных функций неизвестен. Чужой код и ключи не переносились.
+Первичный срез DGram 66144eb. Обновление по коду d539f32 приведено ниже. Сверка публичного перечня, без запуска APK. [README Android](https://github.com/AyuGram/AyuGram4A/blob/7013145676d36d82ee13c02a89f72097b7490dcd/README.md), [лицензия GPL-2.0](https://github.com/AyuGram/AyuGram4A/tree/7013145676d36d82ee13c02a89f72097b7490dcd), [gradle.properties](https://github.com/AyuGram/AyuGram4A/blob/7013145676d36d82ee13c02a89f72097b7490dcd/gradle.properties) указывает 9.6.6 (3362). В [GitHub Releases](https://github.com/AyuGram/AyuGram4A/releases) нет выпусков. В [официальном канале](https://t.me/s/AyuGramReleases) последняя найденная Android-сборка 20261104 основана на exteraGram 13.1.1. Связь этого APK с публичным коммитом не установлена. Учтены также заметки 20261005. Полный состав бинарной версии и всех унаследованных функций неизвестен. Чужой код и ключи не переносились.
 
 | Возможность AyuGram | Статус DGram и решение | Где смотреть и как проверить |
 |---|---|---|
@@ -26,7 +26,7 @@
 | Плагины версии full | Отсутствует. Нужна отдельная оценка изоляции и доступа к чатам | Не загружать сторонний код. Проверить состав APK |
 
 
-## Обновление по исходникам на 84e4521
+## Обновление по исходникам на d539f32
 
 [Конфигурация AyuGram Android](https://github.com/AyuGram/AyuGram4A/blob/7013145676d36d82ee13c02a89f72097b7490dcd/TMessagesProj/src/main/java/com/radolyn/ayugram/AyuConfig.java) и [настройки exteraGram 13.2.2](https://github.com/exteraSquad/exteraGram/blob/b4d852f48f2734a0bee1a74a0939be621612262a/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt). Вторая ревизия новее найденной базы 13.1.1. Это перечень кандидатов, наличие каждого поля в закрытой сборке AyuGram не подтверждено. Включены 28 логических полей AyuConfig и 5 дополнительных ключей, все 178 верхнеуровневых var ExteraConfig. Часть ключей служебные. Производные springAnimations, aospTransitions и springSwipeback зависят от transitionAnimation. За рамками этих классов возможны другие настройки.
 
@@ -80,7 +80,7 @@
 | Скрытие всех чатов | `hideAllChats` | Частично | Нижнюю вкладку можно скрыть через Главный экран. Фильтр «Все» остаётся в верхней ленте. |
 | Квадратная кнопка | `squareFab` | Частично | Главный экран → Кнопка нового чата. На основной странице действует иконка заголовка, радиус относится только к прежней кнопке. |
 | Скругление разделов | `sectionRadius` | Реализовано без проверки | Studio → Радиус. Проверить переход в настройки, повторный вход и сброс. |
-| Оформление секций, прогресса, ползунков, переключателей, шапки и действий | `sectionsSeparatedHeaders`, `newLoadingStyle`, `newSliderStyle`, `newSwitchStyle`, `newChatHeaderStyle`, `newNavigationBarStyle`, `newFabStyle`, `newProfileActionsStyle` | Частично | RosePage и Studio оформляют собственные разделы. Нет набора независимых реализаций всех стандартных компонентов. Сравнить с вложенными экранами. |
+| Оформление секций, прогресса, ползунков, переключателей, шапки и действий | `sectionsSeparatedHeaders`, `newLoadingStyle`, `newSliderStyle`, `newSwitchStyle`, `newChatHeaderStyle`, `newNavigationBarStyle`, `newFabStyle`, `newProfileActionsStyle` | Частично | RosePage и Studio оформляют собственные разделы. Switch и SeekBar в DGram используют стеклянный стиль. Стандартные экраны Telegram не заменены целиком. Сравнить с вложенными экранами. |
 | Стили плеера и цвета обложки | `newPlayerStyle`, `playerCoverColors`, `playerMiniCoverColors` | Отсутствует | Нет извлечения палитры обложки для большого и компактного плееров. Проверить аудио без обложки. |
 | Тексты песен и синхронизация | `lyricsOnline`, `lyricsProviders`, `lyricsProgress`, `lyricsSubtitle` | Ограничено | Не подключены внешние каталоги текстов. Нужен разрешённый источник с таймкодами. |
 | Анимированные обложки | `playerMotionCovers`, `playerSpotifyCanvas`, `playerYandexCanvas` | Ограничено | Нет источника видеопетель. Не подключать Spotify или Яндекс без согласия. |
@@ -88,7 +88,7 @@
 | Планшет и ширина колонок | `tabletMode`, `tabletLeftFraction` | Отсутствует | Нет ручной замены расчётов для многопанельного режима. Проверять поворот и разделённое окно. |
 | Системный шрифт и анимация аватара | `useSystemFonts`, `gooeyAvatarAnimation` | Отсутствует | Нужно обновлять метрики кешированных TextPaint и переходы профиля. Проверить крупный шрифт. |
 | Пользовательские палитры | `customThemes` | Реализовано без проверки | Studio → Мои палитры. Экспортировать, изменить и импортировать DGRAM1. Формат exteraGram не импортируется. |
-| Переходы и системный жест назад | `predictiveBackIntensity`, `transitionAnimation` | Частично | Анимации → Анимации переходов, Studio → длительность. Нет регулировки predictive back и независимых пружин. |
+| Переходы и системный жест назад | `predictiveBackIntensity`, `transitionAnimation` | Частично | Анимации → Анимации переходов, Studio → длительность. Пружина нижней панели регулируется в Studio. Нет регулировки predictive back для всей навигации. |
 | Стиль края стекла | `glassOutlineStyle` | Реализовано без проверки | Studio → Край стекла. Проверить блик, сплошную линию и отсутствие линии в теме DGram. |
 | Размытие заголовка и меню сообщения | `glassMessageMenu`, `headerBlurStyle` | Частично | Есть штатный blur3. Настройки DGram применяются к панели и вводу. Проверить меню долгого нажатия отдельно. |
 | Праздничное оформление | `eventType` | Отсутствует | Нет выбора события для иконки. Фирменный оригинал не заменялся. |
@@ -97,7 +97,7 @@
 | Лента новостей и бейдж | `showFeedTab`, `showFeedUnreadCounter` | Частично | Доступ зависит от newsFeedAllowed. Проверить через удержание вкладки. Нет отдельной настройки счётчика. |
 | Стикеры, время, оформление ответов и история недавних | `stickerSize`, `stickerTimeMode`, `replyColors`, `replyEmoji`, `replyBackground`, `stickerShape`, `unlimitedRecentStickers` | Отсутствует | Нет независимых параметров размера, формы и оформления ответа. История ограничена механизмом Telegram. Проверить анимированные стикеры и цитаты. |
 | Видимость реакций по типам чата | `hideReactionsInPrivateChats`, `hideReactionsInChannels`, `hideReactionsInGroups` | Отсутствует | Нужно согласовать отображение и область нажатий в ChatMessageCell. Отключение жеста не скрывает полученные реакции. |
-| Двойное нажатие входящих и исходящих | `doubleTapAction`, `doubleTapActionOutOwner` | Частично | Жесты → две независимые быстрые реакции. Проверить свои и чужие сообщения. Произвольного назначения действий пока нет. |
+| Двойное нажатие входящих и исходящих | `doubleTapAction`, `doubleTapActionOutOwner` | Частично | Жесты → две независимые быстрые реакции. Отдельные исключения в меню чата → Жесты этого чата. Проверить свои и чужие сообщения. Произвольного назначения действий пока нет. |
 | Свайпы, порядок, повтор и нижняя кнопка | `swipeActions`, `swipeActionsLoop`, `swipeActionsReversed`, `bottomButton` | Частично | Жесты → Ответ свайпом. Не добавлен циклический выбор действий, нужен арбитраж горизонтального жеста с переходом назад. |
 | Широкие публикации | `widePostsInFeed`, `widePostsInChannels` | Отсутствует | Нет отдельного перерасчёта ширины медиагрупп в канале и ленте. Проверить альбомы и длинные подписи. |
 | ИИ для редактора и резюме | `telegramAiEditor`, `telegramAiSummaries`, `telegramAiInstantViewSummaries` | Ограничено | Не отправлять текст третьим сторонам. Требуется доступная штатная функция сервера и согласие. |
@@ -114,7 +114,8 @@
 | Действия меню сообщения | `showCopyPhotoButton`, `showSaveMessageButton`, `showRepeatMessageButton`, `showClearButton`, `showHistoryButton`, `showReportButton`, `showGenerateButton`, `showDetailsButton`, `groupMessageMenu` | Частично | Сохранены доступные штатные действия. Нет индивидуальной компоновки кнопок, повторной отправки и экспорта. Нужны проверки прав, TTL и защищённого контента. |
 | Язык распознавания и ИИ-обработка | `recognitionLanguage`, `postprocessingWithAi` | Ограничено | ML Kit Translate работает с текстом. Нет согласованной модели расшифровки звука и отправки на внешний сервис. |
 | Выбор камеры и частота записи | `cameraType`, `extendedFramesPerSecond` | Частично | Медиа → Кружки → режим камеры и частота. Проверить реальный FPS. Выбор движка камеры отдельно не реализован. |
-| Стабилизация, зеркалирование, память камеры и зум | `cameraStabilization`, `cameraMirrorMode`, `videoMessagesCamera`, `rememberLastUsedCamera`, `startWithWideAngleCamera`, `zoomSlider`, `staticZoom` | Отсутствует | Отсутствуют отдельные профили объективов. Требуется согласовать доступные размеры, стабилизацию и зум на физических камерах. |
+| Начальная камера и память выбора | `videoMessagesCamera`, `rememberLastUsedCamera` | Реализовано без проверки | DGram Media → Начальная камера кружков. Выбрать фронтальную, основную или последнюю использованную камеру и перезапустить запись. |
+| Стабилизация, зеркалирование и зум | `cameraStabilization`, `cameraMirrorMode`, `startWithWideAngleCamera`, `zoomSlider`, `staticZoom` | Отсутствует | Отсутствуют отдельные профили объективов. Требуется согласовать доступные размеры, стабилизацию и зум на физических камерах. |
 | Повышенное качество фото | `alwaysSendInHD` | Частично | Медиа → Фото без сжатия. При доступной отправке файла оригинал отличается от режима HD. Сверить байты. |
 | Плитка камеры | `hideCameraTile` | Реализовано без проверки | Медиа → DGram Media → Скрыть камеру. Переоткрыть галерею и проверить индексы первой и последней фотографии. |
 | Шаг перемотки | `doubleTapSeekDuration` | Реализовано без проверки | DGram Media → Перемотка двойным нажатием. Проверить обе стороны, конец видео и индикатор. |
