@@ -2447,6 +2447,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     swipeFolderBack = false;
                     return makeMovementFlags(ItemTouchHelper.UP | ItemTouchHelper.DOWN, 0);
                 } else {
+                    if (isArchive() && DGramSettingsActivity.flag("lockArchiveSwipe",false)) return 0;
                     int currentDialogsType = initialDialogsType;
                     try {
                         currentDialogsType = parentPage.dialogsAdapter.getDialogsType();
@@ -7084,6 +7085,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             actionBar.setTitle(roseTitle,statusDrawable);
         }
         if (statusDrawable != null) updateStatus(getUserConfig().getCurrentUser(), false);
+        if (dgramHome() && composeItem!=null && optionsItem!=null && searchItem!=null) {
+            checkUi_itemOptionsVisibility();
+            checkUi_itemSearchVisibility();
+            updateFloatingButtonVisibility(false);
+        }
+        if(filterTabsView!=null)filterTabsView.checkTabsCounter();
         if (passcodeItem != null && dgramHome()) checkUi_itemPasscodeVisibility();
         if (dgramHome() && dialogStoriesCell!=null)updateStoriesVisibility(false);
         positionDGramButtons();
@@ -8945,7 +8952,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final boolean isVisible = !(onlySelect && initialDialogsType != 10 || folderId != 0 || communityId != 0 || inPreviewMode || (searching && !onlySelect) || floatingButtonHidden);
 
         if (floatingButton3 != null) {
-            floatingButton3.setButtonVisible(isVisible && !dgramHome(), animated);
+            floatingButton3.setButtonVisible(isVisible && (!dgramHome() || DGramSettingsActivity.flag("floatingCompose",false)), animated);
         }
         if (floatingButtonStories != null) {
             floatingButtonStories.setButtonVisible(isVisible && !dgramHome(), animated);
@@ -13646,6 +13653,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             if (dgramHome() && !SharedConfig.passcodeHash.isEmpty())
                 io.add(R.drawable.outline_header_lock_24, "Заблокировать приложение", this::lockApplication);
             io.add(R.drawable.msg_folders, "Папки", () -> presentFragment(new DGramFolders(this::scrollToFolder)));
+            if(dgramHome() && DGramSettingsActivity.flag("menuSearch",false))
+                io.add(R.drawable.outline_header_search,getString(R.string.Search),()->fragmentSearchFieldWatcher.toggleSearch(true));
             io.add(R.drawable.dgram_mark, "Настройки DGram", () -> presentFragment(new DGramSettingsActivity()));
             io.addGap();
         }
@@ -14079,7 +14088,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final float actionModeVisible = Math.max(progressToActionMode, animatorActionModeVisible.getFloatValue());
         final float searchFieldVisible = animatorSearchVisible.getFloatValue();
 
-        final float factor0 = isSupportSearch() ? 1 : 0;
+        final float factor0 = isSupportSearch() && !(dgramHome() && DGramSettingsActivity.flag("menuSearch",false)) ? 1 : 0;
         final float factor1 = (1f - actionModeVisible) * (1f - animatorDoneButtonVisible.getFloatValue());
         final float factor2 = Math.max(searchFieldVisible, alphaByScrollOffset * (1f - getRightSlidingProgress()));
 
@@ -14128,7 +14137,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final float factor2 = 1f - getRightSlidingProgress();
         final float factor3 = 1f - animatorDoneButtonVisible.getFloatValue();
         final float factor = factor1 * factor2 * factor3;
-        if (composeItem != null) FragmentFloatingButton.setAnimatedVisibility(composeItem, factor);
+        if (composeItem != null) FragmentFloatingButton.setAnimatedVisibility(composeItem, DGramSettingsActivity.flag("floatingCompose",false)?0f:factor);
         FragmentFloatingButton.setAnimatedVisibility(optionsItem, factor);
     }
 

@@ -165,6 +165,8 @@ public class DGramSettingsActivity extends RosePage {
         toggle(lock,"ID и дата-центр фото","Добавляет в меню профиля сведения из локального кэша","showIdAndDc",false);
         toggle(lock,"Скрывать мой номер","В шапке настроек и строке телефона своего профиля. Не меняет видимость в Telegram.","hidePhoneNumber",false);
         LinearLayout dialogs=section("Чаты");
+        toggle(dialogs,"Плавающая кнопка нового чата","Вместо кнопки в заголовке главного экрана","floatingCompose",false);
+        toggle(dialogs,"Поиск в меню","Переносит кнопку поиска с главного экрана в меню ⋮","menuSearch",false);
         toggle(dialogs,"Широкие публикации каналов","Штатная компактная разметка входящих публикаций после открытия канала","wideChannel",false);
         toggle(dialogs,"Боковая панель тем","В форумах с вкладками вместо полосы вкладок при открытии","topicPanel",false);
         toggle(dialogs,"Ограничить повторные диакритические знаки","В превью списка чатов, после четырёх знаков подряд","filterZalgo",false);
@@ -183,6 +185,16 @@ public class DGramSettingsActivity extends RosePage {
         toggle(media,"Цвет шкалы из обложки","В музыкальном плеере при загрузке изображения","artColor",false);
         toggle(media,"Скруглённые обложки","В музыкальном плеере с широкой шкалой","roundArtwork",false);
         LinearLayout gestures=section("Жесты");
+        String[] swipeActions={"Закрепить","Прочитать","Архив","Отключить звук","Удалить","Папки"};
+        int swipeIndex=SharedConfig.getChatSwipeAction(currentAccount);
+        row(gestures,"Свайп по строке чата",swipeIndex>=0 && swipeIndex<swipeActions.length?swipeActions[swipeIndex]:"По умолчанию",null,()->{
+            String[] choices=getMessagesController().getDialogFilters().isEmpty()?java.util.Arrays.copyOf(swipeActions,5):swipeActions;
+            showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Действие при свайпе").setItems(choices,(d,i)->{
+                SharedConfig.updateChatListSwipeSetting(i);
+                populate();
+            }).create());
+        });
+        toggle(gestures,"Отключить свайп в архиве","Для возврата используйте меню выделения","lockArchiveSwipe",false);
         toggle(gestures,"Переход к следующей теме","Потянуть вверх в конце темы","nextTopic",true);
         toggle(gestures,"Переход к следующему каналу","Потянуть вверх в конце канала","nextChannel",true);
         LinearLayout animation=section("Анимации");
@@ -235,7 +247,7 @@ public class DGramSettingsActivity extends RosePage {
         toggle(gestures,"Скрывать клавиатуру при прокрутке","При ручной прокрутке сообщений","hideKeyboardOnScroll",false);
         toggle(dialogs,"Скрыть истории","Только над списком чатов. Запись остаётся в меню.","hideStories",false);
         String[] counters={"Все чаты","Только с включёнными уведомлениями","Скрыть"};
-        row(lock,"Счётчик непрочитанных на панели",counters[counterMode()],null,()->
+        row(lock,"Счётчик на панели и вкладках папок",counters[counterMode()],null,()->
             showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Счётчик чатов")
                 .setItems(counters,(d,i)->{prefs().edit().putInt("dgram.counterMode",i).apply();populate();}).create()));
         toggle(lock,"Скрыть подсказку контактов","Убирает знак разрешений с вкладки «Контакты»","hideContactBadge",false);

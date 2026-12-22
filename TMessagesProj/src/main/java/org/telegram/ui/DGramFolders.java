@@ -130,6 +130,9 @@ public final class DGramFolders extends RosePage implements NotificationCenter.N
         list.addView(line,-1,-2);
     }
     static int badge(int account,MessagesController.DialogFilter filter,int normal){
+        int mode=DGramSettingsActivity.counterMode();
+        if(mode==2)return 0;
+        if(mode==1)return (int)stats(account,filter,true);
         if(!DGramVaultActivity.hasHidden(account))return normal;
         return (int)stats(account,filter);
     }
