@@ -673,6 +673,25 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         playerLayout.addView(authorTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT, 14, 47, 20, 0));
 
         seekBarView = new SeekBarView(context, resourcesProvider) {
+            private final Paint dots = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final boolean showDots = org.telegram.ui.DGramSettingsActivity.flag("musicDots",false);
+            @Override protected void onDraw(Canvas canvas) {
+                super.onDraw(canvas);
+                if (!showDots || org.telegram.ui.DGramPalette.economy()
+                        || !org.telegram.messenger.SharedConfig.animationsEnabled()
+                        || (android.os.Build.VERSION.SDK_INT >= 26 && !android.animation.ValueAnimator.areAnimatorsEnabled())
+                        || MediaController.getInstance().isMessagePaused() || isDragging()) return;
+                int inset = AndroidUtilities.dp(16);
+                float x = inset + (getWidth()-2*inset)*getProgress();
+                dots.setColor(roseArtColor!=0?roseArtColor:AudioPlayerAlert.this.getThemedColor(Theme.key_player_progress));
+                long now=android.os.SystemClock.uptimeMillis();
+                for (int i=0;i<6;i++) {
+                    float t=((now+i*200L)%1200L)/1200f;
+                    dots.setAlpha((int)(185*(1-t)));
+                    canvas.drawCircle(x-t*inset*2, getHeight()*.5f+(i%2==0?1:-1)*inset*(.25f+t*.6f),
+                        Math.max(1f,inset*.11f*(1-t)),dots);
+                }
+            }
             @Override
             boolean onTouch(MotionEvent ev) {
                 if (rewindingState != 0) {

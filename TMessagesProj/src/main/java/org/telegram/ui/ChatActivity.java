@@ -10205,7 +10205,8 @@ public class ChatActivity extends BaseFragment implements
     private boolean agentBotChat;
 
     public boolean isCompactMode() {
-        return SharedConfig.compactMode || agentBotChat;
+        return SharedConfig.compactMode || agentBotChat || (ChatObject.isChannel(currentChat)
+                && !currentChat.megagroup && DGramSettingsActivity.flag("wideChannel", false));
     }
 
     private boolean isSideMenued() {
@@ -10608,7 +10609,9 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private boolean isTopicsSidebarFlag() {
-        return ChatObject.isSidebarEnabled(currentChat) || UserObject.isBotForumSidebar(currentUser);
+        return ChatObject.isSidebarEnabled(currentChat) || UserObject.isBotForumSidebar(currentUser)
+                || (ChatObject.isForum(currentChat) && ChatObject.areTabsEnabled(currentChat)
+                && DGramSettingsActivity.flag("topicPanel", false));
     }
 
     private void updateTopicsTabsEnabled() {

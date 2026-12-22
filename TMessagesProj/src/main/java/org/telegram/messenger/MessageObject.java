@@ -10475,6 +10475,11 @@ public class MessageObject {
                 agentBotDialog = SharedConfig.isCompactMode(currentAccount, dialogId) ? (byte) 2 : 1;
             }
         }
+        if (messageOwner != null && messageOwner.peer_id != null && messageOwner.peer_id.channel_id != 0
+                && org.telegram.ui.DGramSettingsActivity.flag("wideChannel", false)) {
+            TLRPC.Chat channel = MessagesController.getInstance(currentAccount).getChat(messageOwner.peer_id.channel_id);
+            if (channel != null && ChatObject.isChannel(channel) && !channel.megagroup) return true;
+        }
         return agentBotDialog == 2;
     }
 

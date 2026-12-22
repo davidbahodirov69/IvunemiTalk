@@ -144,6 +144,8 @@ public class DGramSettingsActivity extends RosePage {
         toggle(lock,"ID и дата-центр фото","Добавляет в меню профиля сведения из локального кэша","showIdAndDc",false);
         toggle(lock,"Скрывать мой номер","В шапке настроек и строке телефона своего профиля. Не меняет видимость в Telegram.","hidePhoneNumber",false);
         LinearLayout dialogs=section("Чаты");
+        toggle(dialogs,"Широкие публикации каналов","Штатная компактная разметка входящих публикаций после открытия канала","wideChannel",false);
+        toggle(dialogs,"Боковая панель тем","В форумах с вкладками вместо полосы вкладок при открытии","topicPanel",false);
         toggle(dialogs,"Ограничить повторные диакритические знаки","В превью списка чатов, после четырёх знаков подряд","filterZalgo",false);
         toggle(dialogs,"Карандаш вместо «изменено»","В подписи времени сообщения","editPen",false);
         toggle(dialogs,"Скрыть стрелку пересылки","Рядом с сообщением","noShare",false);
@@ -156,6 +158,7 @@ public class DGramSettingsActivity extends RosePage {
         LinearLayout vault=section("Скрытые папки");
         LinearLayout chats=section("Переводчик");
         LinearLayout media=section("Медиа");
+        toggle(media,"Частицы вдоль шкалы","Движутся при воспроизведении музыки. Отключаются при экономии DGram","musicDots",false);
         toggle(media,"Цвет шкалы из обложки","В музыкальном плеере при загрузке изображения","artColor",false);
         toggle(media,"Скруглённые обложки","В музыкальном плеере с широкой шкалой","roundArtwork",false);
         LinearLayout gestures=section("Жесты");
