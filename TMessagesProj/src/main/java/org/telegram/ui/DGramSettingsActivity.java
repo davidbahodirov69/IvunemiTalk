@@ -129,6 +129,18 @@ public class DGramSettingsActivity extends RosePage {
             }).create());
     }
     public static int decoration(){return Math.max(0,Math.min(3,prefs().getInt("dgram.decoration",0)));}
+    static final String[] DOUBLE_ACTIONS={"Выключено","Быстрая реакция","Ответить"};
+    static int doubleAction(String name){
+        int n=prefs().getInt("dgram."+name+".action",flag(name,true)?1:0);
+        return n>=0 && n<DOUBLE_ACTIONS.length?n:1;
+    }
+    private void doubleChoice(LinearLayout group,String label,String name){
+        row(group,label,DOUBLE_ACTIONS[doubleAction(name)],null,()->showDialog(new AlertDialog.Builder(getParentActivity())
+            .setTitle(label).setItems(DOUBLE_ACTIONS,(d,i)->{
+                prefs().edit().putInt("dgram."+name+".action",i).putBoolean("dgram."+name,i!=0).apply();
+                populate();
+            }).create()));
+    }
     private void toggle(LinearLayout group,String label,String hint,String key,boolean fallback){
         boolean checked=flag(key,fallback);
         row(group,label,hint,checked,()->{prefs().edit().putBoolean("dgram."+key,!checked).apply();populate();});
@@ -267,8 +279,8 @@ public class DGramSettingsActivity extends RosePage {
         row(dialogs,"Папки","Создание, название, значок, цвет и порядок",null,()->presentFragment(new DGramFolders(null)));
         toggle(dialogs,"Компактная кнопка бота","Оставляет значок меню вместо широкой надписи у поля ввода","compactBot",true);
         row(dialogs,"Фильтр сообщений","Локальные фразы, регистр и сворачивание текста",null,()->presentFragment(new DGramFilters(currentAccount,0)));
-        toggle(gestures,"Двойное нажатие по входящим","Быстрая реакция","doubleIn",true);
-        toggle(gestures,"Двойное нажатие по исходящим","Быстрая реакция","doubleOut",true);
+        doubleChoice(gestures,"Двойное нажатие по входящим","doubleIn");
+        doubleChoice(gestures,"Двойное нажатие по исходящим","doubleOut");
         toggle(gestures,"Ответ свайпом","В переписке","swipe",true);
         toggle(gestures,"Скрывать клавиатуру при прокрутке","При ручной прокрутке сообщений","hideKeyboardOnScroll",false);
         toggle(dialogs,"Скрыть истории","Только над списком чатов. Запись остаётся в меню.","hideStories",false);

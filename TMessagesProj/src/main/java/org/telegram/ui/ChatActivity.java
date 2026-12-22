@@ -2035,7 +2035,23 @@ public class ChatActivity extends BaseFragment implements
             } else {
                 return;
             }
-            if(messageObject==null || !dgramGesture(messageObject.isOutOwner()?"doubleOut":"doubleIn",true))return;
+            if(messageObject==null || messageObject.deleted || messageObject.isSponsored() || messageObject.isEphemeral())return;
+            String gestureKey=messageObject.isOutOwner()?"doubleOut":"doubleIn";
+            int doubleAction=roseChat==null?DGramSettingsActivity.doubleAction(gestureKey):roseChat.doubleAction(gestureKey);
+            if(doubleAction==0)return;
+            if(doubleAction==2){
+                if(view instanceof ChatMessageCell && chatMode==MODE_DEFAULT && messageObject.getId()>0
+                        && messageObject.getDialogId()==dialog_id && !messageObject.needDrawBluredPreview()
+                        && !messageObject.isSecret() && !messageObject.isExpiredStory()
+                        && (threadMessageObjects==null || !threadMessageObjects.contains(messageObject))
+                        && !hasTextSelection() && !hasSelectedMessages() && canSendMessage()
+                        && chatActivityEnterView!=null && !chatActivityEnterView.isEditingMessage()
+                        && !chatActivityEnterView.isRecordingAudioVideo()
+                        && (!ChatObject.isForum(currentChat) || canSendMessageToTopic(messageObject))){
+                    showFieldPanelForReply(messageObject);
+                }
+                return;
+            }
             if (messageObject.isSecret() || !messageObject.canSetReaction() || messageObject.isExpiredStory() || messageObject.type == MessageObject.TYPE_JOINED_CHANNEL) {
                 return;
             }

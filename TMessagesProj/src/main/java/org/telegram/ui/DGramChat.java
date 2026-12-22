@@ -50,13 +50,19 @@ final class DGramChat {
     boolean gesture(String name,boolean fallback){
         return settings.getBoolean(key+".gesture."+name,DGramSettingsActivity.flag(name,fallback));
     }
+    int doubleAction(String name){
+        String pref=key+".gesture."+name;
+        if(!settings.contains(pref))return DGramSettingsActivity.doubleAction(name);
+        if(!settings.getBoolean(pref,true))return 0;
+        return settings.getInt(pref+".action",1)==2?2:1;
+    }
     void gestures(){
         if(!sameChat())return;
         String[] keys={"swipe","doubleIn","doubleOut","hideKeyboardOnScroll"};
         String[] labels={"Ответ свайпом","Двойное нажатие по входящим","Двойное нажатие по исходящим","Скрытие клавиатуры при прокрутке"};
         String[] items=new String[keys.length+1];
         for(int i=0;i<keys.length;i++){
-            String status=gesture(keys[i],i!=3)?"Вкл.":"Выкл.";
+            String status=(i==1 || i==2)?DGramSettingsActivity.DOUBLE_ACTIONS[doubleAction(keys[i])]:(gesture(keys[i],i!=3)?"Вкл.":"Выкл.");
             items[i]=labels[i]+" · "+status+(settings.contains(key+".gesture."+keys[i])?"":" (общее)");
         }
         items[keys.length]="Вернуть общие настройки";
@@ -65,11 +71,20 @@ final class DGramChat {
                 if(!sameChat())return;
                 if(i==keys.length){
                     SharedPreferences.Editor editor=settings.edit();
-                    for(String name:keys)editor.remove(key+".gesture."+name);
+                    for(String name:keys)editor.remove(key+".gesture."+name).remove(key+".gesture."+name+".action");
                     editor.apply();
                     return;
                 }
                 String pref=key+".gesture."+keys[i];
+                if(i==1 || i==2){
+                    page.showDialog(new AlertDialog.Builder(page.getParentActivity()).setTitle(labels[i])
+                        .setItems(new String[]{"Как в приложении","Выключено","Быстрая реакция","Ответить"},(which,n)->{
+                            if(!sameChat())return;
+                            if(n==0)settings.edit().remove(pref).remove(pref+".action").apply();
+                            else settings.edit().putBoolean(pref,n>1).putInt(pref+".action",n-1).apply();
+                        }).create());
+                    return;
+                }
                 page.showDialog(new AlertDialog.Builder(page.getParentActivity()).setTitle(labels[i])
                     .setItems(new String[]{"Как в приложении","Включить","Выключить"},(choice,n)->{
                         if(!sameChat())return;
