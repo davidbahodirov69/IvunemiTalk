@@ -164,6 +164,17 @@ public class DGramSettingsActivity extends RosePage {
         LinearLayout animation=section("Анимации");
         LinearLayout performance=section("Производительность");
         LinearLayout info=section("Дополнительные функции");
+        int revision=1;
+        boolean fresh=flag("markNew",true) && prefs().getInt("dgram.seenRevision",0)<revision;
+        row(info,fresh?"Что нового в DGram · Новое":"Что нового в DGram","Значки вкладок, экспорт и плеер",null,()->{
+            showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Что нового")
+                .setMessage("Главный экран → Значки вкладок позволяет выбрать отдельный значок для каждой вкладки.\n\nУдерживайте кнопку копирования в режиме выделения для экспорта TXT или JSON.\n\nВ разделе Медиа можно настроить цвет шкалы по обложке.")
+                .setPositiveButton("Понятно",(d,i)->{
+                    prefs().edit().putInt("dgram.seenRevision",revision).apply();
+                    populate();
+                }).create());
+        });
+        toggle(info,"Отмечать новинки","Пометка до прочтения списка изменений","markNew",true);
         row(info,"Экспорт в TXT или JSON","Выделите до 100 сообщений и удерживайте кнопку копирования. Файл будет доступен вне DGram.",null,null);
         toggle(info,"Авторы сообщений","Добавлять имена в экспортируемый текст","exportAuthors",false);
         toggle(info,"Время в файле","Дата, время и смещение часового пояса","exportTime",false);
@@ -196,7 +207,7 @@ public class DGramSettingsActivity extends RosePage {
         row(design, "Темы, фон и скругления", null, null, () -> select(1));
         row(gestures, "Кнопки чатов слева", null, leftButtons(), () -> select(11));
         row(animation, "Анимации переходов", null, SharedConfig.animationsEnabled(), () -> select(2));
-        row(dialogs, "Главный экран", "Вкладки, папки, аватарки и кнопки", null, () -> select(3));
+        row(dialogs, "Главный экран", "Вкладки, значки, папки, аватарки и кнопки", null, () -> select(3));
         row(design, "Сбросить оформление", "Сбросить палитру, стекло и анимацию панелей", null, () ->
             showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Вернуть стандартное оформление DGram?")
             .setPositiveButton("Восстановить",(d,w)->{DGramPalette.reset(); applyRose();})

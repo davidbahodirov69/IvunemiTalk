@@ -2,6 +2,7 @@ package org.telegram.ui;
 
 import android.content.SharedPreferences;
 import android.widget.LinearLayout;
+import org.telegram.ui.Components.glass.GlassTabView.TabAnimation;
 import org.telegram.messenger.MessagesController;
 import org.telegram.ui.ActionBar.AlertDialog;
 
@@ -19,6 +20,31 @@ public final class DGramNavigation extends RosePage {
             case 6:return "Папки";
             default:return "Настройки";
         }
+    }
+    private static final String[] ICON_NAMES={"Стандартный","Ответы","Палитра","Список","Смайлик","Музыка","Ссылка","Галерея","Подарок"};
+    private static final TabAnimation[] ICONS={null,TabAnimation.REPLIES,TabAnimation.COLORS,TabAnimation.CHECKLIST,
+        TabAnimation.EMOJI,TabAnimation.MUSIC,TabAnimation.LINK,TabAnimation.GALLERY,TabAnimation.GIFT};
+    private static int iconIndex(int id){
+        int i=store().getInt("dgram.tabs.icon."+id,0);
+        return i>=0 && i<ICONS.length?i:0;
+    }
+    static TabAnimation icon(int id){
+        int i=iconIndex(id);
+        if(i!=0)return ICONS[i];
+        switch(id){
+            case 0:return TabAnimation.CHATS;
+            case 2:return TabAnimation.CONTACTS;
+            case 4:return TabAnimation.CALLS;
+            case 6:return TabAnimation.FILES;
+            default:return TabAnimation.SETTINGS;
+        }
+    }
+    private void editIcon(int id){
+        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Значок · "+name(id))
+            .setItems(ICON_NAMES,(d,i)->{
+                store().edit().putInt("dgram.tabs.icon."+id,i).apply();
+                populate();
+            }).create());
     }
     @Override String title(){return "Главный экран";}
     @Override void populate(){
@@ -43,6 +69,11 @@ public final class DGramNavigation extends RosePage {
                         populate();
                     }).create());
             });
+        }
+        LinearLayout icons=card("Значки вкладок");
+        for(int i=0;i<current.length();i++){
+            final int id=current.charAt(i)-'0';
+            row(icons,name(id),ICON_NAMES[iconIndex(id)],null,()->editIcon(id));
         }
         LinearLayout layout=card("Список чатов");
         row(layout,"Ответ свайпом","В переписке",store().getBoolean("dgram.swipe",true),()->{

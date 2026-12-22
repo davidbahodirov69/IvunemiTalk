@@ -333,6 +333,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         if (tabs != null) {
             boolean iconsOnly = DGramSettingsActivity.flag("iconsOnly", false);
             for (GlassTabView tab : tabs) if (tab != null) tab.setIconsOnly(iconsOnly);
+            for (int id : new int[]{INDEX_CHATS,INDEX_CONTACTS,INDEX_SETTINGS,INDEX_CALLS,INDEX_FOLDERS}) {
+                if (tabs[id] != null) tabs[id].setTabAnimation(DGramNavigation.icon(id));
+            }
         }
         if(tabsView!=null)tabsView.refreshRose();
         blur3_updateColors();
@@ -388,12 +391,12 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
         roseOrder = null;
         tabs = new GlassTabView[INDEX_FOLDERS + 1];
-        tabs[INDEX_FOLDERS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.FILES, R.string.SettingsFolders);
-        tabs[INDEX_CHATS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.CHATS, R.string.MainTabsChats);
+        tabs[INDEX_FOLDERS] = GlassTabView.createMainTab(context, resourceProvider, DGramNavigation.icon(INDEX_FOLDERS), R.string.SettingsFolders);
+        tabs[INDEX_CHATS] = GlassTabView.createMainTab(context, resourceProvider, DGramNavigation.icon(INDEX_CHATS), R.string.MainTabsChats);
         tabs[INDEX_NEWS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.NEWS, R.string.NewsTitle);
-        tabs[INDEX_CONTACTS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.CONTACTS, R.string.MainTabsContacts);
-        tabs[INDEX_SETTINGS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.SETTINGS, R.string.Settings);
-        tabs[INDEX_CALLS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.CALLS, R.string.MainTabsCalls);
+        tabs[INDEX_CONTACTS] = GlassTabView.createMainTab(context, resourceProvider, DGramNavigation.icon(INDEX_CONTACTS), R.string.MainTabsContacts);
+        tabs[INDEX_SETTINGS] = GlassTabView.createMainTab(context, resourceProvider, DGramNavigation.icon(INDEX_SETTINGS), R.string.Settings);
+        tabs[INDEX_CALLS] = GlassTabView.createMainTab(context, resourceProvider, DGramNavigation.icon(INDEX_CALLS), R.string.MainTabsCalls);
         tabs[INDEX_PROFILE] = GlassTabView.createAvatar(context, resourceProvider, currentAccount, R.string.MainTabsProfile);
         tabs[INDEX_CHATS].setOnLongClickListener(this::openFoldersSelector);
         tabs[INDEX_CONTACTS].setText(DGramNavigation.name(INDEX_CONTACTS));
