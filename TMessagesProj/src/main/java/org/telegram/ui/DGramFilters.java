@@ -42,7 +42,9 @@ final class DGramFilters extends RosePage {
         toggle(list,"Сворачивать совпадения","enabled",false);
         if(dialog!=0)toggle(list,"Применять в этом чате","allow."+dialog,true);
         toggle(list,"Учитывать регистр","case",false);
-        row(list,"Фразы","До 32 строк, по одной фразе в строке. Совпадение в любой части текста.",null,()->{
+        toggle(list,"Шаблоны вместо буквальных фраз","patterns",false);
+        toggle(list,"Только целые слова","words",false);
+        row(list,"Фразы","До 32 строк. Строки длиннее 128 знаков всегда буквальные. В шаблонах ^ и $ обозначают границы текста, точка — один знак, \\d — цифру, \\s — пробел, \\b — границу слова. Остальные символы буквальные.",null,()->{
             EditText input=new EditText(body.getContext());
             input.setTextColor(ink);
             input.setHint("Одна фраза в строке");
@@ -69,6 +71,90 @@ final class DGramFilters extends RosePage {
     static final class Rules {
         final ArrayList<String> terms=new ArrayList<>();
         final boolean sensitive;
+        private final ArrayList<java.util.regex.Pattern> compiled=new ArrayList<>();
+        // Never pass a raw expression to Pattern. No user-supplied repetition, lookaround or backreferences.
+        static String expression(String term,boolean patterns,boolean words){
+            StringBuilder re=new StringBuilder();
+            if(words)re.append("(?<![\\p{L}\\p{N}\\p{M}_])");
+            StringBuilder literal=new StringBuilder();
+            for(int i=0;i<term.length();i++){
+                char c=term.charAt(i);
+                String token=null;
+                if(patterns){
+                    if(c=='^' && i==0)token="\\A";
+                    else if(c=='
+        Rules(int account,long dialog){
+            SharedPreferences p=MessagesController.getMainSettings(account);
+            String k=prefix(account);
+            sensitive=p.getBoolean(k+"case",false);
+            if(!p.getBoolean(k+"enabled",false) || !p.getBoolean(k+"allow."+dialog,true))return;
+            boolean patterns=p.getBoolean(k+"patterns",false), words=p.getBoolean(k+"words",false);
+            for(String line:p.getString(k+"terms","").split("\n")){
+                String term=normalize(line.trim());
+                if(term.isEmpty() || terms.size()>=32)continue;
+                if(patterns || words){
+                    if(term.length()>128) {
+                        compiled.add(java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(term)));
+                    } else {
+                        compiled.add(java.util.regex.Pattern.compile(expression(term,patterns,words)));
+                    }
+                }
+                terms.add(term);
+            }
+        }
+        String normalize(String text){return sensitive?text:text.toLowerCase(Locale.ROOT);}
+        boolean matches(String text){
+            if(terms.isEmpty() || text==null)return false;
+            String normalized=normalize(text);
+            if(!compiled.isEmpty()){
+                for(java.util.regex.Pattern rule:compiled){
+                    java.util.regex.Matcher matcher=rule.matcher(normalized);
+                    if(matcher.find() && matcher.end()>matcher.start())return true;
+                }
+                return false;
+            }
+            for(String term:terms)if(normalized.contains(term))return true;
+            return false;
+        }
+    }
+}
+ && i==term.length()-1)token="\\z";
+                    else if(c=='.')token=".";
+                    else if(c=='\\' && i+1<term.length()){
+                        char next=term.charAt(++i);
+                        if(next=='d'||next=='s'||next=='b')token="\\"+next;
+                        else if(next=='\\'||next=='^'||next=='
+        Rules(int account,long dialog){
+            SharedPreferences p=MessagesController.getMainSettings(account);
+            String k=prefix(account);
+            sensitive=p.getBoolean(k+"case",false);
+            if(!p.getBoolean(k+"enabled",false) || !p.getBoolean(k+"allow."+dialog,true))return;
+            for(String line:p.getString(k+"terms","").split("\n")){
+                String term=normalize(line.trim());
+                if(!term.isEmpty() && terms.size()<32)terms.add(term);
+            }
+        }
+        String normalize(String text){return sensitive?text:text.toLowerCase(Locale.ROOT);}
+        boolean matches(String text){
+            if(terms.isEmpty() || text==null)return false;
+            String normalized=normalize(text);
+            for(String term:terms)if(normalized.contains(term))return true;
+            return false;
+        }
+    }
+}
+||next=='.')c=next;
+                        else {literal.append(c);c=next;}
+                    }
+                }
+                if(token==null){literal.append(c);continue;}
+                if(literal.length()>0){re.append(java.util.regex.Pattern.quote(literal.toString()));literal.setLength(0);}
+                re.append(token);
+            }
+            if(literal.length()>0)re.append(java.util.regex.Pattern.quote(literal.toString()));
+            if(words)re.append("(?![\\p{L}\\p{N}\\p{M}_])");
+            return re.toString();
+        }
         Rules(int account,long dialog){
             SharedPreferences p=MessagesController.getMainSettings(account);
             String k=prefix(account);
