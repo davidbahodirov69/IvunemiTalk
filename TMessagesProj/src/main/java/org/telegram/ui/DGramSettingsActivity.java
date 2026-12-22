@@ -164,6 +164,11 @@ public class DGramSettingsActivity extends RosePage {
         LinearLayout animation=section("Анимации");
         LinearLayout performance=section("Производительность");
         LinearLayout info=section("Дополнительные функции");
+        row(info,"Экспорт в TXT или JSON","Выделите до 100 сообщений и удерживайте кнопку копирования. Файл будет доступен вне DGram.",null,null);
+        toggle(info,"Авторы сообщений","Добавлять имена в экспортируемый текст","exportAuthors",false);
+        toggle(info,"Время в файле","Дата, время и смещение часового пояса","exportTime",false);
+        toggle(info,"Источник сообщений","Включать ID чата в файл","exportSource",false);
+        toggle(info,"Отметка DGram","Добавлять название клиента в экспорт","exportMark",false);
         SharedPreferences alerts=MessagesController.getNotificationsSettings(currentAccount);
         boolean vibration=alerts.getBoolean("EnableInAppVibrate",true);
         row(info,"Вибрация внутри приложения","Для текущего аккаунта с учётом настроек Android",vibration,()->{

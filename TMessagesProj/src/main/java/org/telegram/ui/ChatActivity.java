@@ -11051,6 +11051,10 @@ public class ChatActivity extends BaseFragment implements
             }
             actionModeViews.add(actionMode.addItemWithWidth(star, R.drawable.msg_fave, dp(48), LocaleController.getString(R.string.AddToFavorites)));
             actionModeViews.add(actionMode.addItemWithWidth(copy, R.drawable.msg_copy, dp(48), LocaleController.getString(R.string.Copy)));
+            actionMode.getItem(copy).setOnLongClickListener(v -> {
+                roseChooseExport();
+                return true;
+            });
             if (!isSavedMessages && getDialogId() != UserObject.VERIFY) {
                 actionModeViews.add(actionMode.addItemWithWidth(forward, R.drawable.msg_forward, dp(48), LocaleController.getString(R.string.Forward)));
             }
@@ -11060,6 +11064,10 @@ public class ChatActivity extends BaseFragment implements
             actionModeViews.add(actionMode.addItemWithWidth(edit, R.drawable.msg_edit, dp(48), LocaleController.getString(R.string.Edit)));
             actionModeViews.add(actionMode.addItemWithWidth(star, R.drawable.msg_fave, dp(48), LocaleController.getString(R.string.AddToFavorites)));
             actionModeViews.add(actionMode.addItemWithWidth(copy, R.drawable.msg_copy, dp(48), LocaleController.getString(R.string.Copy)));
+            actionMode.getItem(copy).setOnLongClickListener(v -> {
+                roseChooseExport();
+                return true;
+            });
             actionModeViews.add(actionMode.addItemWithWidth(delete, R.drawable.msg_delete, dp(48), LocaleController.getString(R.string.Delete)));
         }
         actionMode.setItemVisibility(edit, canEditMessagesCount == 1 && selectedMessagesIds[0].size() + selectedMessagesIds[1].size() == 1 ? View.VISIBLE : View.GONE);
@@ -21671,8 +21679,106 @@ public class ChatActivity extends BaseFragment implements
         hideFieldPanel(false);
     }
 
+    private static final int ROSE_EXPORT = 24571;
+    private String pendingRoseSelection;
+    private boolean pendingRoseJson;
+
+    private String roseSelection() {
+        if (isSecretChat() || isPeerNoForwards() || hasSelectedNoforwardsMessage()
+                || DGramVaultActivity.hidden(currentAccount, dialog_id) || SharedConfig.appLocked
+                || SharedConfig.isWaitingForPasscodeEnter || selectedMessagesIds[1].size() != 0
+                || selectedMessagesIds[0].size() == 0 || selectedMessagesIds[0].size() > 100
+                || selectedMessagesIds[0].size() != selectedMessagesCanCopyIds[0].size()) return null;
+        StringBuilder ids = new StringBuilder().append(currentAccount).append('/').append(getUserConfig().getClientUserId()).append('/').append(dialog_id);
+        for (int i=0; i<selectedMessagesIds[0].size(); i++) {
+            MessageObject m=selectedMessagesIds[0].valueAt(i);
+            if (m==null || m.messageOwner==null || m.getId()<=0 || m.getDialogId()!=dialog_id
+                    || selectedMessagesCanCopyIds[0].get(m.getId())==null || m.messageOwner.noforwards
+                    || m.isEphemeral() || m.isSponsored() || m.deleted || m.messageOwner.ttl_period>0
+                    || m.messageOwner.ttl>0 || m.isSecretMedia()) return null;
+            ids.append('/').append(m.getId()).append('-').append(m.messageOwner.edit_date);
+        }
+        return ids.toString();
+    }
+
+    private void roseNotice(String text) {
+        android.widget.Toast.makeText(org.telegram.messenger.ApplicationLoader.applicationContext,text,android.widget.Toast.LENGTH_SHORT).show();
+    }
+
+    private void roseChooseExport() {
+        String snapshot=roseSelection();
+        if (snapshot==null || getParentActivity()==null) {
+            roseNotice("Выберите до 100 обычных сообщений, разрешённых для копирования");
+            return;
+        }
+        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Сохранить выбранный текст и подписи")
+            .setItems(new String[]{"Текст (.txt)","JSON (.json)"},(d,i)->{
+                if (!snapshot.equals(roseSelection())) return;
+                pendingRoseSelection=snapshot;
+                pendingRoseJson=i==1;
+                Intent picker=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType(i==1?"application/json":"text/plain")
+                    .putExtra(Intent.EXTRA_TITLE,i==1?"DGram.json":"DGram.txt");
+                try { startActivityForResult(picker,ROSE_EXPORT); }
+                catch (RuntimeException ex) {pendingRoseSelection=null;roseNotice("Не удалось открыть выбор файла");}
+            }).create());
+    }
+
+    private void roseSaveSelection(android.net.Uri uri) {
+        String snapshot=pendingRoseSelection;
+        pendingRoseSelection=null;
+        if (snapshot==null || uri==null || !"content".equals(uri.getScheme()) || !snapshot.equals(roseSelection())) {
+            roseNotice("Выделение или доступ изменились. Экспорт отменён");
+            return;
+        }
+        boolean authors=DGramSettingsActivity.flag("exportAuthors",false);
+        boolean time=DGramSettingsActivity.flag("exportTime",false);
+        boolean source=DGramSettingsActivity.flag("exportSource",false);
+        boolean mark=DGramSettingsActivity.flag("exportMark",false);
+        StringBuilder out=new StringBuilder();
+        java.text.SimpleDateFormat date=new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z",java.util.Locale.US);
+        if (pendingRoseJson) out.append('[');
+        for (int i=0;i<selectedMessagesIds[0].size();i++) {
+            MessageObject m=selectedMessagesIds[0].valueAt(i);
+            String body=getMessageContent(m,0,authors).toString();
+            String when=time?date.format(new java.util.Date(m.messageOwner.date*1000L)):"";
+            if (i>0) out.append(pendingRoseJson?",\n":"\n\n");
+            if (pendingRoseJson) {
+                out.append("{\"text\":").append(org.json.JSONObject.quote(body));
+                if (time) out.append(",\"time\":").append(org.json.JSONObject.quote(when));
+                if (source) out.append(",\"dialog\":\"").append(dialog_id).append('"');
+                if (mark) out.append(",\"client\":\"DGram\"");
+                out.append('}');
+            } else {
+                if (source) out.append("ID ").append(dialog_id).append(' ');
+                if (time) out.append(when);
+                if (time || source) out.append('\n');
+                out.append(body);
+            }
+            if (out.length()>500000) {roseNotice("Выберите меньше сообщений");return;}
+        }
+        if (pendingRoseJson) out.append(']');
+        else if (mark) out.append("\n\nDGram");
+        String payload=out.toString();
+        Utilities.globalQueue.postRunnable(()->{
+            try (java.io.OutputStream stream=org.telegram.messenger.ApplicationLoader.applicationContext.getContentResolver().openOutputStream(uri,"wt")) {
+                if (stream==null) throw new java.io.IOException();
+                stream.write(payload.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            } catch (Exception ex) {
+                AndroidUtilities.runOnUIThread(()->roseNotice("Не удалось записать файл"));
+                return;
+            }
+            AndroidUtilities.runOnUIThread(()->roseNotice("Файл сохранён"));
+        });
+    }
+
     @Override
     public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
+        if (requestCode == ROSE_EXPORT) {
+            if (resultCode == Activity.RESULT_OK && data != null) roseSaveSelection(data.getData());
+            else pendingRoseSelection = null;
+            return;
+        }
         if (resultCode == Activity.RESULT_OK) {
             if (requestCode == 0 || requestCode == 2) {
                 createChatAttachView();
