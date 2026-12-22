@@ -105,6 +105,7 @@ public class DGramSettingsActivity extends RosePage {
         return mode>=0 && mode<3?mode:0;
     }
     public static boolean flag(String name,boolean fallback){return prefs().getBoolean("dgram."+name,fallback);}
+    public static int decoration(){return Math.max(0,Math.min(3,prefs().getInt("dgram.decoration",0)));}
     private void toggle(LinearLayout group,String label,String hint,String key,boolean fallback){
         boolean checked=flag(key,fallback);
         row(group,label,hint,checked,()->{prefs().edit().putBoolean("dgram."+key,!checked).apply();populate();});
@@ -125,6 +126,16 @@ public class DGramSettingsActivity extends RosePage {
         empty=label("Настройки не найдены",15,muted,false);
         body.addView(empty);
         LinearLayout design=section("Внешний вид");
+        String[] events={"По календарю","Снег","Фейерверк","Без украшений"};
+        int event=decoration();
+        row(design,"Праздничное оформление",events[event],null,()->showDialog(new AlertDialog.Builder(getParentActivity())
+            .setTitle("Эффект над списком чатов").setItems(events,(d,i)->{
+                prefs().edit().putInt("dgram.decoration",i).apply();populate();
+            }).create()));
+        toggle(design,"Заголовок «Чаты»","Вместо DGram после открытия главного экрана","chatsTitle",false);
+        row(design,"Одна колонка на планшете","Для планшетного режима после перезапуска",SharedConfig.forceDisableTabletMode,()->{
+            SharedConfig.toggleForceDisableTabletMode();populate();
+        });
         toggle(design,"Только значки вкладок","Скрывает подписи нижней панели","iconsOnly",false);
         toggle(design,"Разделители DGram","Линии между строками настроек DGram","dividers",true);
         toggle(design,"Скрыть статус в заголовке","Эмодзи или звезда над списком чатов","hideTitleStatus",false);

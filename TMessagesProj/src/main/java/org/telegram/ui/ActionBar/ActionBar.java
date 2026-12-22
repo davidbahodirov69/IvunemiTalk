@@ -491,7 +491,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     @Override
     public boolean onInterceptTouchEvent(MotionEvent ev) {
-        if (supportsHolidayImage && !titleOverlayShown && !LocaleController.isRTL && ev.getAction() == MotionEvent.ACTION_DOWN) {
+        if (supportsHolidayImage && roseEvent() == 0 && !titleOverlayShown && !LocaleController.isRTL && ev.getAction() == MotionEvent.ACTION_DOWN) {
             Drawable drawable = Theme.getCurrentHolidayDrawable();
             if (drawable != null && drawable.getBounds().contains((int) ev.getX(), (int) ev.getY())) {
                 manualStart = true;
@@ -533,7 +533,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             canvas.clipRect(0, -getTranslationY() + (occupyStatusBar ? getStatusBarInset() : 0), getMeasuredWidth(), getMeasuredHeight());
         }
         boolean result = super.drawChild(canvas, child, drawingTime);
-        if (supportsHolidayImage && !titleOverlayShown && !LocaleController.isRTL && (child == titleTextView[0] || child == titleTextView[1] || child == titlesContainer && useContainerForTitles)) {
+        if (supportsHolidayImage && roseEvent() == 0 && !titleOverlayShown && !LocaleController.isRTL && (child == titleTextView[0] || child == titleTextView[1] || child == titlesContainer && useContainerForTitles)) {
             Drawable drawable = Theme.getCurrentHolidayDrawable();
             if (drawable != null) {
                 SimpleTextView titleView = child == titlesContainer ? titleTextView[0] : (SimpleTextView) child;
@@ -2575,6 +2575,24 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
 
         super.dispatchDraw(canvas);
+        if (supportsHolidayImage && !titleOverlayShown && !isSearchFieldVisible() && !isActionModeShowed()) {
+            int mode = roseEvent();
+            if (mode == 1) {
+                if (roseSnow == null) roseSnow = new SnowflakesEffect(0);
+                roseSnow.onDraw(this, canvas);
+            } else if (mode == 2) {
+                if (roseFireworks == null) roseFireworks = new FireworksEffect();
+                roseFireworks.onDraw(this, canvas);
+            }
+        }
+    }
+
+    private SnowflakesEffect roseSnow;
+    private FireworksEffect roseFireworks;
+    private int roseEvent() {
+        if (org.telegram.ui.DGramPalette.economy() || !org.telegram.messenger.SharedConfig.animationsEnabled()
+                || (android.os.Build.VERSION.SDK_INT >= 26 && !android.animation.ValueAnimator.areAnimatorsEnabled())) return 3;
+        return org.telegram.ui.DGramSettingsActivity.decoration();
     }
 
     private int customHeaderAlpha = 255;

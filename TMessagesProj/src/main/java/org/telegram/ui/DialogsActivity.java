@@ -3472,7 +3472,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 // a new drawable (also when the view is recreated after a theme switch made elsewhere): remember its tint, the
                 // theme hook only recolors when the color differs from the last one applied
                 logoDrawable.setColorFilter(lastLogoDrawableColor = getThemedColor(Theme.key_actionBarDefaultIcon), PorterDuff.Mode.SRC_IN);
-                SpannableStringBuilder ssb = new SpannableStringBuilder("  DGram");
+                SpannableStringBuilder ssb = new SpannableStringBuilder(DGramSettingsActivity.flag("chatsTitle",false) ? "  Чаты" : "  DGram");
                 ssb.setSpan(new ImageSpan(logoDrawable), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 actionBar.setTitle(ssb, statusDrawable);
                 updateStatus(UserConfig.getInstance(currentAccount).getCurrentUser(), false);
@@ -7078,6 +7078,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onResume() {
         super.onResume();
+        if (logoDrawable != null && actionBar != null && !actionBar.isSearchFieldVisible()) {
+            SpannableStringBuilder roseTitle = new SpannableStringBuilder(DGramSettingsActivity.flag("chatsTitle",false) ? "  Чаты" : "  DGram");
+            roseTitle.setSpan(new ImageSpan(logoDrawable),0,1,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            actionBar.setTitle(roseTitle,statusDrawable);
+        }
         if (statusDrawable != null) updateStatus(getUserConfig().getCurrentUser(), false);
         if (passcodeItem != null && dgramHome()) checkUi_itemPasscodeVisibility();
         if (dgramHome() && dialogStoriesCell!=null)updateStoriesVisibility(false);
