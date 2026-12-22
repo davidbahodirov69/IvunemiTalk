@@ -302,12 +302,8 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         }
         for (int a = 0, N = getChildCount(); a < N; a++) {
             final View child = getChildAt(a);
-            if (child.getVisibility() != View.VISIBLE) {
-                continue;
-            }
-
             if (child instanceof GlassTabView) {
-                ((GlassTabView) child).setSkipDrawSelector(skipDrawSelector);
+                ((GlassTabView) child).setSkipDrawSelector(skipDrawSelector || (liquid!=null && liquid.enabled()));
             }
         }
         invalidate();
@@ -338,19 +334,38 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         return !skipBackdropCapture() && org.telegram.messenger.SharedConfig.animationsEnabled()
             && (!DGramPalette.active() || DGramPalette.setting("spring",52)>0);
     }
+    private final android.content.BroadcastReceiver powerReceiver=new android.content.BroadcastReceiver(){
+        @Override public void onReceive(android.content.Context context,android.content.Intent intent){
+            if(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED.equals(intent.getAction()))refreshRose();
+        }
+    };
+    private boolean powerListening;
     void refreshRose(){
         if(liquid!=null)liquid.configure(Theme.getColor(Theme.key_glass_tabSelected,resourcesProvider));
-        invalidate();
+        setSkipDrawSelector(drawCustomSelector);
     }
-    @Override protected void onAttachedToWindow(){super.onAttachedToWindow();refreshRose();}
+    @Override protected void onAttachedToWindow(){
+        super.onAttachedToWindow();
+        if(!powerListening){
+            android.content.IntentFilter filter=new android.content.IntentFilter(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
+            if(android.os.Build.VERSION.SDK_INT>=33)getContext().registerReceiver(powerReceiver,filter,android.content.Context.RECEIVER_NOT_EXPORTED);
+            else getContext().registerReceiver(powerReceiver,filter);
+            powerListening=true;
+        }
+        refreshRose();
+    }
     @Override protected void onDetachedFromWindow(){
         roseDragging=roseDown=false;
         selectedTabPositionX.cancel();
         selectedTabPositionOffsetX.cancel();
         AndroidUtilities.cancelRunOnUIThread(restoreDrawSelector);
         isInLongPress=false;
-        setSkipDrawSelector(false);
+        if(powerListening){
+            getContext().unregisterReceiver(powerReceiver);
+            powerListening=false;
+        }
         if(liquid!=null)liquid.release();
+        setSkipDrawSelector(false);
         super.onDetachedFromWindow();
     }
     @Override public void draw(@NonNull Canvas canvas){

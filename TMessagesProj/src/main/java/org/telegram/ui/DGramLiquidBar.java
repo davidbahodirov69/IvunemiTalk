@@ -101,7 +101,7 @@ final class DGramLiquidBar extends LayerDrawable {
             invalidateSelf();
             return;
         }
-        if(!animate && pressed!=down)host.postInvalidateOnAnimation();
+
         if(pressed!=down){
             invalidateSelf();
             pressed=down;
@@ -117,6 +117,15 @@ final class DGramLiquidBar extends LayerDrawable {
             travel.setStartValue(target);
         }else{
             if(!travel.isRunning())travel.setStartValue(center);
+            // Keep the spring target close to the finger even on fast reversals.
+            float travelLimit=Math.max(1f,host.getHeight()*.45f);
+            if(down && Math.abs(target-center)>travelLimit){
+                travel.cancel();
+                center=target-Math.copySign(travelLimit,target-center);
+                speed=0f;
+                travel.setStartValue(center);
+                travel.setStartVelocity(0f);
+            }
             travel.animateToFinalPosition(target);
         }
         invalidateSelf();
@@ -221,7 +230,7 @@ final class DGramLiquidBar extends LayerDrawable {
         @Override public void draw(Canvas out,Drawable base,int w,int h,RectF rect,float radius,
                     float bend,float zoom,float glint,float haze,float pressure,float dispersion){
             float px=rect.centerX(),py=rect.centerY(),hw=rect.width()*.5f,hh=rect.height()*.5f;
-            node.setPosition(0,0,w,h);
+            if(node.getWidth()!=w || node.getHeight()!=h)node.setPosition(0,0,w,h);
             Canvas recording=node.beginRecording();
             try{base.draw(recording);}finally{node.endRecording();}
             if(px!=x || py!=y || hw!=w0 || hh!=h0 || pressure!=press){
