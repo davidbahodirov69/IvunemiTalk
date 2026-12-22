@@ -626,6 +626,7 @@ public class ConnectionsManager extends BaseController {
     }
 
     public void cleanup(boolean resetKeys) {
+        synchronized (routeLock) { restoreProxy(currentAccount); }
         native_cleanUp(currentAccount, resetKeys);
     }
 
@@ -654,6 +655,9 @@ public class ConnectionsManager extends BaseController {
     }
 
     public void setUserId(long id) {
+        synchronized (routeLock) {
+            if (directOwners[currentAccount] != id) restoreProxy(currentAccount);
+        }
         native_setUserId(currentAccount, id);
     }
 
@@ -991,6 +995,58 @@ public class ConnectionsManager extends BaseController {
         KeepAliveJob.startJob();
     }
 
+    // A temporary exception is tied to the signed-in user and never persisted.
+    private static final Object routeLock = new Object();
+    private static final long[] directOwners = new long[UserConfig.MAX_ACCOUNT_COUNT];
+
+    public static boolean temporaryDirect(int account) {
+        synchronized (routeLock) {
+            return directOwners[account] != 0;
+        }
+    }
+
+    private static SharedPreferences routePreferences() {
+        return ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE);
+    }
+
+    public static boolean canExcludeProxy() {
+        SharedPreferences prefs = routePreferences();
+        return prefs.getBoolean("proxy_enabled", false) && ProxySettings.fromSharedPreferences(prefs).isValid();
+    }
+
+    public static boolean changeTemporaryDirect(int account, long owner, boolean direct) {
+        UserConfig config = UserConfig.getInstance(account);
+        synchronized (routeLock) {
+            if (owner <= 0 || config.getClientUserId() != owner || !config.isClientActivated()) return false;
+            if (!direct) {
+                restoreProxy(account);
+            } else {
+                if (!canExcludeProxy()) return false;
+                native_setProxySettings(account, "", 1080, "", "", "");
+                directOwners[account] = owner;
+            }
+            return true;
+        }
+    }
+
+    private static void restoreProxy(int account) {
+        if (directOwners[account] == 0) return;
+        SharedPreferences prefs = routePreferences();
+        ProxySettings settings = ProxySettings.fromSharedPreferences(prefs);
+        if (prefs.getBoolean("proxy_enabled", false)) {
+            if (!settings.isValid()) {
+                native_setProxySettings(account, "127.0.0.1", 9, "", "", "");
+            } else if (settings.getType() == ProxySettings.Type.WEB) {
+                int port = WebProxyTransport.start(settings.getAddress(), settings.getSecret());
+                native_setProxySettings(account, "127.0.0.1", port != 0 ? port : 9, "", "", settings.getSecret());
+            } else {
+                native_setProxySettings(account, settings.getAddress(), settings.getPort(),
+                    settings.getUser(), settings.getPassword(), settings.getSecret());
+            }
+        }
+        directOwners[account] = 0;
+    }
+
     public static void setProxySettings(boolean enabled, ProxySettings settings) {
         String address = "";
         int port = 0;
@@ -1019,10 +1075,13 @@ public class ConnectionsManager extends BaseController {
         }
 
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-            if (enabled && settings != null && settings.isValid()) {
-                native_setProxySettings(a, address, port, username, password, secret);
-            } else {
-                native_setProxySettings(a, "", 1080, "", "", "");
+            synchronized (routeLock) {
+                if (enabled && settings != null && settings.isValid()) {
+                    native_setProxySettings(a, address, port, username, password, secret);
+                } else {
+                    native_setProxySettings(a, "", 1080, "", "", "");
+                }
+                directOwners[a] = 0;
             }
             AccountInstance accountInstance = AccountInstance.getInstance(a);
             if (accountInstance.getUserConfig().isClientActivated()) {

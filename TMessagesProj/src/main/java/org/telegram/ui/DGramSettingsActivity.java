@@ -2,6 +2,7 @@ package org.telegram.ui;
 
 import android.content.SharedPreferences;
 import android.widget.LinearLayout;
+import org.telegram.tgnet.ConnectionsManager;
 
 import org.telegram.messenger.MediaController;
 import org.telegram.messenger.MessagesController;
@@ -141,6 +142,25 @@ public class DGramSettingsActivity extends RosePage {
         toggle(design,"Разделители DGram","Линии между строками настроек DGram","dividers",true);
         toggle(design,"Скрыть статус в заголовке","Эмодзи или звезда над списком чатов","hideTitleStatus",false);
         LinearLayout lock=section("Конфиденциальность");
+        final long owner=getUserConfig().getClientUserId();
+        boolean direct=ConnectionsManager.temporaryDirect(currentAccount);
+        if(direct || ConnectionsManager.canExcludeProxy()){
+            row(lock,"Исключение прокси для этого аккаунта","Прямое соединение Telegram до смены прокси, выхода или перезапуска процесса",direct,()->{
+                if(direct){
+                    ConnectionsManager.changeTemporaryDirect(currentAccount,owner,false);
+                    populate();
+                    return;
+                }
+                showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Подключаться без прокси?")
+                    .setMessage("Telegram увидит IP прямого соединения этого аккаунта. Остальные аккаунты сохранят свой маршрут. Исключение касается соединений MTProto.")
+                    .setNegativeButton("Отмена",null).setPositiveButton("Подключиться напрямую",(d,i)->{
+                        if(isPaused() || SharedConfig.appLocked || SharedConfig.isWaitingForPasscodeEnter)return;
+                        if(!ConnectionsManager.changeTemporaryDirect(currentAccount,owner,true))
+                            android.widget.Toast.makeText(body.getContext(),"Настройки изменились",android.widget.Toast.LENGTH_SHORT).show();
+                        populate();
+                    }).create());
+            });
+        }
         row(lock,"Прокси Telegram","Список серверов и параметры подключения",null,()->presentFragment(new ProxyListActivity()));
         toggle(lock,"ID и дата-центр фото","Добавляет в меню профиля сведения из локального кэша","showIdAndDc",false);
         toggle(lock,"Скрывать мой номер","В шапке настроек и строке телефона своего профиля. Не меняет видимость в Telegram.","hidePhoneNumber",false);
