@@ -11,6 +11,9 @@ public final class DGramNavigation extends RosePage {
     static String order(){return DGramTabOrder.order(store().getString("dgram.tabs.order",DGramTabOrder.DEFAULT));}
     static int visible(){return DGramTabOrder.visibility(store().getInt("dgram.tabs.show",store().contains("dgram.tabs.order") ? 89 : DGramTabOrder.DEFAULT_VISIBLE));}
     public static int avatar(){return store().getInt("dgram.avatar",28);}
+    public static int senderRadius(){return Math.max(0,Math.min(21,store().getInt("dgram.senderRadius",21)));}
+    public static int forumRadius(){return Math.max(0,Math.min(28,store().getInt("dgram.forumRadius",16)));}
+    public static int separators(){return Math.max(0,Math.min(2,store().getInt("dgram.dialogLines",0)));}
     public static int buttonRadius(){return store().getInt("dgram.compose",17);}
     static String name(int id){
         switch(id){
@@ -81,6 +84,13 @@ public final class DGramNavigation extends RosePage {
         });
         row(layout,"Форма аватарок",avatar()==28?"Круг":avatar()==16?"Скруглённая":"Квадрат",null,()->
             choose("Аватарки","dgram.avatar",new int[]{28,16,5}));
+        row(layout,"Аватарки форумов",forumRadius()+" dp",null,()->choose("Форумы","dgram.forumRadius",new int[]{28,16,5}));
+        row(layout,"Аватарки отправителей",senderRadius()+" dp",null,()->choose("Отправители","dgram.senderRadius",new int[]{21,12,4}));
+        String[] lines={"Как в Telegram","На всю ширину","Не показывать"};
+        row(layout,"Разделители чатов",lines[separators()],null,()->showDialog(new AlertDialog.Builder(getParentActivity())
+            .setTitle("Разделители чатов").setItems(lines,(d,i)->{
+                store().edit().putInt("dgram.dialogLines",i).apply();populate();
+            }).create()));
         row(layout,"Кнопка нового чата",buttonRadius()==24?"Круг":buttonRadius()==17?"Скруглённая":"Квадрат",null,()->
             choose("Новый чат","dgram.compose",new int[]{24,17,6}));
         row(layout,"Расположение кнопок",DGramSettingsActivity.leftButtons()?"Слева":"Справа",null,()->{
@@ -90,7 +100,9 @@ public final class DGramNavigation extends RosePage {
         row(layout,"Управление папками","Создать, изменить или переставить",null,()->presentFragment(new DGramFolders(null)));
         row(card("Быстрый доступ"),"Удерживайте вкладку","Откроются все разделы, включая скрытые вкладки, профиль и аккаунты.",null,null);
         button("Восстановить панель",()->{
-            store().edit().remove("dgram.tabs.order").remove("dgram.tabs.show").apply();
+            SharedPreferences.Editor edit=store().edit().remove("dgram.tabs.order").remove("dgram.tabs.show");
+            for(int i=0;i<current.length();i++)edit.remove("dgram.tabs.icon."+current.charAt(i));
+            edit.apply();
             populate();
         });
     }

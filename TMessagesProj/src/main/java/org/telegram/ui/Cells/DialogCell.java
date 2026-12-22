@@ -3779,7 +3779,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             } else if (drawCommunityAvatar) {
                 avatarRadius = dp(12);
             } else if (chat != null && chat.forum && currentDialogFolderId == 0 && !useFromUserAsAvatar || !isSavedDialog && user != null && user.self && MessagesController.getInstance(currentAccount).savedViewAsChats) {
-                avatarRadius = dp(16);
+                avatarRadius = dp(chat!=null && chat.forum?org.telegram.ui.DGramNavigation.forumRadius():16);
             } else {
                 avatarRadius = dp(org.telegram.ui.DGramNavigation.avatar());
             }
@@ -4893,9 +4893,10 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             canvas.restore();
         }
 
-        if (useSeparator) {
+        int roseLines=useSeparator?org.telegram.ui.DGramNavigation.separators():2;
+        if (useSeparator && roseLines!=2) {
             int left;
-            if (fullSeparator || currentDialogFolderId != 0 && archiveHidden && !fullSeparator2 || fullSeparator2 && !archiveHidden) {
+            if (roseLines==1 || fullSeparator || currentDialogFolderId != 0 && archiveHidden && !fullSeparator2 || fullSeparator2 && !archiveHidden) {
                 left = 0;
             } else {
                 left = dp(messagePaddingStart);

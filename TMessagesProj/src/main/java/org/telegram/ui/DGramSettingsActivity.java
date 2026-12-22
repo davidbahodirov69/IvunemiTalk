@@ -106,6 +106,28 @@ public class DGramSettingsActivity extends RosePage {
         return mode>=0 && mode<3?mode:0;
     }
     public static boolean flag(String name,boolean fallback){return prefs().getBoolean("dgram."+name,fallback);}
+    public static String editedLabel(String normal){
+        if(flag("editPen",false))return "✎";
+        String value=prefs().getString("dgram.editLabel","");
+        return value.isEmpty()?normal:value;
+    }
+    private void chooseEditLabel(){
+        android.widget.EditText input=new android.widget.EditText(body.getContext());
+        input.setSingleLine();
+        input.setTextColor(ink);input.setHintTextColor(muted);
+        input.setHint("До 10 знаков");
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(10)});
+        input.setText(prefs().getString("dgram.editLabel",""));
+        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Подпись правки").setView(input)
+            .setNegativeButton("Отмена",null)
+            .setNeutralButton("Сбросить",(d,i)->{
+                prefs().edit().remove("dgram.editLabel").remove("dgram.editPen").apply();populate();
+            }).setPositiveButton("Применить",(d,i)->{
+                String label=input.getText().toString().replaceAll("[\\\\p{Cc}\\\\p{Cf}]","").trim();
+                prefs().edit().putString("dgram.editLabel",label).putBoolean("dgram.editPen",false).apply();
+                populate();
+            }).create());
+    }
     public static int decoration(){return Math.max(0,Math.min(3,prefs().getInt("dgram.decoration",0)));}
     private void toggle(LinearLayout group,String label,String hint,String key,boolean fallback){
         boolean checked=flag(key,fallback);
@@ -170,6 +192,7 @@ public class DGramSettingsActivity extends RosePage {
         toggle(dialogs,"Широкие публикации каналов","Штатная компактная разметка входящих публикаций после открытия канала","wideChannel",false);
         toggle(dialogs,"Боковая панель тем","В форумах с вкладками вместо полосы вкладок при открытии","topicPanel",false);
         toggle(dialogs,"Ограничить повторные диакритические знаки","В превью списка чатов, после четырёх знаков подряд","filterZalgo",false);
+        row(dialogs,"Подпись правки",editedLabel("По умолчанию"),null,this::chooseEditLabel);
         toggle(dialogs,"Карандаш вместо «изменено»","В подписи времени сообщения","editPen",false);
         toggle(dialogs,"Скрыть стрелку пересылки","Рядом с сообщением","noShare",false);
         toggle(dialogs,"Компактные стикеры","75 % обычного размера, кроме эмодзи и кубиков","smallSticker",false);
@@ -261,7 +284,7 @@ public class DGramSettingsActivity extends RosePage {
         row(design, "Темы, фон и скругления", null, null, () -> select(1));
         row(gestures, "Кнопки чатов слева", null, leftButtons(), () -> select(11));
         row(animation, "Анимации переходов", null, SharedConfig.animationsEnabled(), () -> select(2));
-        row(dialogs, "Главный экран", "Вкладки, значки, папки, аватарки и кнопки", null, () -> select(3));
+        row(dialogs, "Главный экран", "Вкладки, значки, папки, аватарки, разделители и кнопки", null, () -> select(3));
         row(design, "Сбросить оформление", "Сбросить палитру, стекло и анимацию панелей", null, () ->
             showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Вернуть стандартное оформление DGram?")
             .setPositiveButton("Восстановить",(d,w)->{DGramPalette.reset(); applyRose();})
