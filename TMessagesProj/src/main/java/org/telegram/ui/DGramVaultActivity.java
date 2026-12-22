@@ -29,6 +29,7 @@ public class DGramVaultActivity extends RosePage {
     private DGramVaultIndex index;
     private String folder="*";
     private boolean unreadOnly;
+    private String restoredSearch="";
     private static boolean hasUnread(TLRPC.Dialog d){
         return d!=null && (d.unread_count>0 || d.unread_mark);
     }
@@ -133,7 +134,7 @@ public class DGramVaultActivity extends RosePage {
     }
     @Override public void onFragmentDestroy(){
         if(secure!=null)secure.detach();
-        pending=null;index=null;super.onFragmentDestroy();
+        restoredSearch="";pending=null;index=null;super.onFragmentDestroy();
     }
     private void error(){
         Toast.makeText(body.getContext(),"Не удалось открыть данные папок. Чаты остаются скрытыми.",Toast.LENGTH_LONG).show();
@@ -182,9 +183,13 @@ public class DGramVaultActivity extends RosePage {
         search.setPadding(dp(16),dp(12),dp(16),dp(12));
         row(chats,"Только непрочитанные",null,unreadOnly,()->{
             if(!valid() || SharedConfig.appLocked || SharedConfig.isWaitingForPasscodeEnter)return;
+            restoredSearch=search.getText().toString();
             unreadOnly=!unreadOnly;
             populate();
         });
+        search.setText(restoredSearch);
+        search.setSelection(restoredSearch.length());
+        restoredSearch="";
         chats.addView(search,-1,-2);
         LinearLayout results=column(body.getContext());
         chats.addView(results,-1,-2);
@@ -193,7 +198,7 @@ public class DGramVaultActivity extends RosePage {
             public void onTextChanged(CharSequence value,int start,int before,int count){}
             public void afterTextChanged(android.text.Editable value){renderHidden(results,value.toString());}
         });
-        renderHidden(results,"");
+        renderHidden(results,search.getText().toString());
         if(index!=null)row(chats,"Добавить чат",null,null,this::add);
         if(index!=null && index.names.has(folder)){
             LinearLayout group=card("Управление папкой");
@@ -278,7 +283,17 @@ public class DGramVaultActivity extends RosePage {
         });
         for(long did:matches){
             TLRPC.Dialog d=getMessagesController().getDialog(did);
-            LinearLayout item=row(results,title(did),null,null,()->options(did));
+            String date=d==null || d.last_message_date<=0?null:
+                android.text.format.DateUtils.getRelativeTimeSpanString(d.last_message_date*1000L,
+                    System.currentTimeMillis(),android.text.format.DateUtils.MINUTE_IN_MILLIS).toString();
+            LinearLayout item=row(results,title(did),date,null,()->openHidden(did));
+            item.setOnLongClickListener(v->{options(did);return true;});
+            TextView menu=label("⋮",22,muted,true);
+            menu.setGravity(android.view.Gravity.CENTER);
+            menu.setContentDescription("Действия с чатом "+title(did));
+            menu.setOnClickListener(v->options(did));
+            item.removeViewAt(item.getChildCount()-1);
+            item.addView(menu,dp(48),dp(48));
             if(hasUnread(d)){
                 String count=d.unread_count>0?Integer.toString(d.unread_count):"•";
                 TextView badge=label(count,13,readable(android.graphics.Color.WHITE,accent),true);
@@ -403,7 +418,12 @@ public class DGramVaultActivity extends RosePage {
             }
             showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Выбери чат").setItems(names.toArray(new String[0]), (dialog, i) -> setHidden(choices.get(i), true)).create());
     }
+    private boolean accessible(long did){
+        return valid() && !isPaused() && getParentActivity()!=null && !SharedConfig.appLocked
+            && !SharedConfig.isWaitingForPasscodeEnter && hidden(currentAccount,did);
+    }
     private void options(long did){
+        if(!accessible(did))return;
         showDialog(new AlertDialog.Builder(getParentActivity()).setTitle(title(did)).setItems(
             index==null?new String[]{"Открыть","Вернуть в список чатов"}:new String[]{"Открыть","Вернуть в список чатов","Переместить"},(dialog,i)->{
                 if(!valid() || SharedConfig.appLocked || SharedConfig.isWaitingForPasscodeEnter || !hidden(currentAccount,did))return;
@@ -411,9 +431,27 @@ public class DGramVaultActivity extends RosePage {
                     ArrayList<String> keys=new ArrayList<>(),labels=new ArrayList<>();
                     keys.add("");labels.add("Без папки");
                     for(String f:index.order){keys.add(f);labels.add(index.names.optString(f));}
-                    showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Переместить в").setItems(labels.toArray(new String[0]),(d,j)->{folder=keys.get(j);setHidden(did,true);}).create());return;
+                    showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Переместить в").setItems(labels.toArray(new String[0]),(d,j)->{
+                        if(!accessible(did) || !canEdit())return;
+                        String destination=keys.get(j);
+                        if(!destination.isEmpty() && !index.names.has(destination))return;
+                        folder=destination;
+                        setHidden(did,true);
+                    }).create());return;
                 }
-                if (i == 1) { setHidden(did, false); return; }
+                if(i==1){
+                    showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Вернуть чат?")
+                        .setMessage("Чат снова будет виден в обычном списке и поиске. Уведомления будут зависеть от настроек чата.")
+                        .setNegativeButton("Отмена",null).setPositiveButton("Вернуть",(d,j)->{
+                            if(accessible(did))setHidden(did,false);
+                        }).create());
+                    return;
+                }
+                openHidden(did);
+            }).create());
+    }
+    private void openHidden(long did){
+                if(!accessible(did))return;
                 Bundle args = new Bundle();
                 if (DialogObject.isEncryptedDialog(did)) args.putInt("enc_id", DialogObject.getEncryptedChatId(did));
                 else if (did > 0) args.putLong("user_id", did);
@@ -421,6 +459,5 @@ public class DGramVaultActivity extends RosePage {
                 ChatActivity chat = new ChatActivity(args);
                 chat.dgramAuthorizedDialog = did;
                 presentFragment(chat);
-            }).create());
     }
 }
