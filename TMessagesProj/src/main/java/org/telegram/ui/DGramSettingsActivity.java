@@ -123,7 +123,7 @@ public class DGramSettingsActivity extends RosePage {
             .setNeutralButton("Сбросить",(d,i)->{
                 prefs().edit().remove("dgram.editLabel").remove("dgram.editPen").apply();populate();
             }).setPositiveButton("Применить",(d,i)->{
-                String label=input.getText().toString().replaceAll("[\\\\p{Cc}\\\\p{Cf}]","").trim();
+                String label=input.getText().toString().replaceAll("[\\p{Cc}\\p{Cf}]","").trim();
                 prefs().edit().putString("dgram.editLabel",label).putBoolean("dgram.editPen",false).apply();
                 populate();
             }).create());

@@ -74,7 +74,7 @@ has('ui/DGramLiquidBar','lightTransform.setTranslate','rim.getShader().setLocalM
 has('ui/DGramMedia','choice("screenTone",TONE)','choice("screenLight",LIGHT)','flag("holdZoom",false)');
 has('ui/Components/InstantCameraView2','DGramMedia.screenTone()','DGramMedia.screenLight()','attributes.screenBrightness = previousWindowBrightness','if (!holdZoom) animateZoomReset()','pinchOrigin = holdZoom ? zoomProgress : 0f');
 has('ui/PhotoViewer','!allowLoopingOnPause() && DGramSettingsActivity.flag("pauseVideo", false)','DGramSettingsActivity.flag("volumeKeys", true)');
-has('ui/Cells/ChatMessageCell','roseHideReactions(messageObject)','"hidePrivate"','"hideChannel" : "hideGroup"','"smallSticker"','"noShare"','"editPen"','getFormatterDayWithSeconds()');
+has('ui/Cells/ChatMessageCell','roseHideReactions(messageObject)','"hidePrivate"','"hideChannel" : "hideGroup"','"smallSticker"','"noShare"','DGramSettingsActivity.editedLabel','getFormatterDayWithSeconds()');
 has('ui/Components/ChatActivityEnterView','flag("literal", false)');
 has('messenger/LocaleController','flag("exactNumbers", false)','rounded[0] = number');
 has('messenger/NotificationsController','flag("noDelay", false)');
@@ -88,4 +88,33 @@ has('ui/Components/AudioPlayerAlert','updateArtColor(b)','Bitmap.Config.HARDWARE
 has('ui/DGramSettingsActivity','toggleForceDisableTabletMode()','"EnableInAppVibrate"','"dgram.seenRevision"','"markNew"');
 has('ui/DGramSettingsActivity','getGlobalNotificationsSettings()','push.edit().putBoolean("pushService",!keep)','ApplicationLoader.startPushService()','finishAndRemoveTask()','new ProxyListActivity()');
 excludes('ui/DGramSettingsActivity',/killProcess\(|System\.exit\(/);
+has('tgnet/ConnectionsManager','config.getClientUserId() != owner','directOwners[account] = owner','directOwners[a] = 0','restoreProxy(currentAccount)','synchronized (routeLock)','port != 0 ? port : 9');
+has('ui/DGramSettingsActivity','ConnectionsManager.canExcludeProxy()', 'changeTemporaryDirect(currentAccount,owner,true)','"Подключиться напрямую"','SharedConfig.updateChatListSwipeSetting(i)');
+has('ui/DGramFilters','java.util.regex.Pattern.quote(literal.toString())','term.length()>128','matcher.end()>matcher.start()', 'patterns || words');
+assert.equal(read('ui/DGramFilters').split('Rules(int account,long dialog)').length,2);count++;
+has('ui/DGramLiquidBar','amount("dispersion",0)','half2(red,blue)','pressure,dispersion','lift.cancel()');
+has('ui/DGramStudio','"dispersion",0');
+has('ui/DGramVaultActivity','()->openHidden(did)','if(accessible(did))setHidden(did,false)','restoredSearch=search.getText().toString()');
+has('ui/DGramCalculator','TimeZone.getAvailableIDs()','java.util.Currency.getInstance','rate.signum()<=0','Math.PI','3.785411784');
+has('ui/DGramFolders','if(mode==2)return 0','if(mode==1)return (int)stats(account,filter,true)');
+has('ui/DialogsActivity','flag("menuSearch",false)','flag("floatingCompose",false)','flag("lockArchiveSwipe",false)');
+has('ui/Components/AudioPlayerAlert','roseLyrics.floorEntry(millis)','String query = lastMessageObject.getMusicAuthor()','lyricTrack!=messageObject','roseLyrics.clear()','flag("musicMotion",false)');
+excludes('ui/Components/AudioPlayerAlert',/String query = textView\.getText\(\)\.toString\(\)/);
+const toggles=[...read('ui/DGramSettingsActivity').matchAll(/toggle\(\w+,"[^"]*","[^"]*","(\w+)",(?:true|false)\);/g)];
+const consumers=Array.from(cache.values()).join('\n').replace(/toggle\(\w+,"[^"\n]*","[^"\n]*","\w+",(?:true|false)\);/g,'');
+assert.ok(toggles.length>=39);count++;
+for (const [,key] of toggles) {
+    assert.ok(consumers.includes('"'+key+'"'), 'missing consumer for '+key);count++;
+}
+has('ui/DGramNavigation','int senderRadius()','int forumRadius()','int separators()','remove("dgram.tabs.icon."');
+has('ui/Cells/DialogCell','roseLines!=2','roseLines==1','DGramNavigation.forumRadius()');
+has('ui/Cells/ChatMessageCell','DGramNavigation.senderRadius()');
+has('ui/DGramSettingsActivity','"editPen"','"dgram.editLabel"','LengthFilter(10)');
+// Check the literal patterns with the JS Unicode engine. This does not run Android ICU.
+const labelPattern=JSON.parse(read('ui/DGramSettingsActivity').split('String label=input.getText().toString().replaceAll(')[1].split(',')[0]);
+assert.equal('pcCfПравка\u202e\n'.replace(new RegExp(labelPattern,'gu'),''),'pcCfПравка');count++;
+const lyricPattern=JSON.parse(read('ui/Components/AudioPlayerAlert').split('Pattern stamp=java.util.regex.Pattern.compile(')[1].split(');')[0]);
+const stamp=new RegExp(lyricPattern,'gu');
+assert.deepEqual([...('[00:01.1][012:59,999]текст').matchAll(stamp)].map(m=>m.slice(1)),[['00','01','1'],['012','59','999']]);count++;
+assert.equal(stamp.test('[00:60.12]'),false);count++;
 console.log(count+' source assertions passed across '+cache.size+' files. No Android runtime coverage.');
