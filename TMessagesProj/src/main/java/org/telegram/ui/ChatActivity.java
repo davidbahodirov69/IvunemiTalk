@@ -886,6 +886,15 @@ public class ChatActivity extends BaseFragment implements
     private boolean forceScrollToTop;
     private boolean scrollToTopUnReadOnResume;
     long dgramAuthorizedDialog;
+    long dgramVaultOwner;
+
+    private boolean roseMayShowDialog(long did) {
+        boolean hidden=DGramVaultActivity.hidden(currentAccount,did);
+        if(dgramAuthorizedDialog==0)return !hidden;
+        return hidden && did==dgramAuthorizedDialog && dgramVaultOwner!=0
+            && currentAccount==UserConfig.selectedAccount && dgramVaultOwner==getUserConfig().getClientUserId()
+            && !SharedConfig.passcodeHash.isEmpty();
+    }
     private long dialog_id;
     private Long dialog_id_Long;
     private int lastLoadIndex = 1;
@@ -2717,7 +2726,7 @@ public class ChatActivity extends BaseFragment implements
         final long userId = arguments.getLong("user_id", 0);
         final int encId = arguments.getInt("enc_id", 0);
         long requestedDialog = chatId != 0 ? -chatId : userId != 0 ? userId : DialogObject.makeEncryptedDialogId(encId);
-        if (DGramVaultActivity.hidden(currentAccount, requestedDialog) && dgramAuthorizedDialog != requestedDialog) return false;
+        if (!roseMayShowDialog(requestedDialog)) return false;
         dialogFolderId = arguments.getInt("dialog_folder_id", 0);
         dialogFilterId = arguments.getInt("dialog_filter_id", 0);
         chatMode = arguments.getInt("chatMode", 0);
@@ -21687,7 +21696,8 @@ public class ChatActivity extends BaseFragment implements
     private boolean pendingRoseJson;
 
     private String roseSelection() {
-        if (isSecretChat() || isPeerNoForwards() || hasSelectedNoforwardsMessage()
+        if (currentAccount!=UserConfig.selectedAccount || getUserConfig().getClientUserId()<=0
+                || dgramAuthorizedDialog!=0 || isSecretChat() || isPeerNoForwards() || hasSelectedNoforwardsMessage()
                 || DGramVaultActivity.hidden(currentAccount, dialog_id) || SharedConfig.appLocked
                 || SharedConfig.isWaitingForPasscodeEnter || selectedMessagesIds[1].size() != 0
                 || selectedMessagesIds[0].size() == 0 || selectedMessagesIds[0].size() > 100
@@ -21763,7 +21773,15 @@ public class ChatActivity extends BaseFragment implements
         if (pendingRoseJson) out.append(']');
         else if (mark) out.append("\n\nDGram");
         String payload=out.toString();
+        final int exportAccount=currentAccount;
+        final long exportDialog=dialog_id, exportOwner=getUserConfig().getClientUserId();
         Utilities.globalQueue.postRunnable(()->{
+            if (exportAccount!=UserConfig.selectedAccount || exportOwner!=UserConfig.getInstance(exportAccount).getClientUserId()
+                    || SharedConfig.appLocked || SharedConfig.isWaitingForPasscodeEnter
+                    || DGramVaultActivity.hidden(exportAccount,exportDialog)) {
+                AndroidUtilities.runOnUIThread(()->roseNotice("Доступ изменился. Экспорт отменён"));
+                return;
+            }
             try (java.io.OutputStream stream=org.telegram.messenger.ApplicationLoader.applicationContext.getContentResolver().openOutputStream(uri,"wt")) {
                 if (stream==null) throw new java.io.IOException();
                 stream.write(payload.getBytes(java.nio.charset.StandardCharsets.UTF_8));
@@ -31491,6 +31509,11 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onResume() {
         super.onResume();
+        if(!roseMayShowDialog(dialog_id)){
+            if(fragmentView!=null)fragmentView.setVisibility(View.INVISIBLE);
+            finishFragment(false);
+            return;
+        }
         if(roseIncoming!=null)roseIncoming.start();
         checkShowBlur(false);
         activityResumeTime = System.currentTimeMillis();

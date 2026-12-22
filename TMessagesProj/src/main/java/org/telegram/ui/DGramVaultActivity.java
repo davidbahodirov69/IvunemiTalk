@@ -93,7 +93,8 @@ public class DGramVaultActivity extends RosePage {
         try{
             BiometricPrompt prompt=new BiometricPrompt(a,androidx.core.content.ContextCompat.getMainExecutor(a),new BiometricPrompt.AuthenticationCallback(){
                 @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r){
-                    if(!from.isPaused() && SharedConfig.useFingerprintLock && !FingerprintController.checkDeviceFingerprintsChanged())open.run();
+                    if(!from.isPaused() && from.getParentActivity()==a && from.getCurrentAccount()==account
+                            && !a.isFinishing() && !a.isDestroyed() && SharedConfig.useFingerprintLock && !FingerprintController.checkDeviceFingerprintsChanged())open.run();
                 }
                 @Override public void onAuthenticationError(int code,CharSequence msg){
                     if(!from.isPaused() && from.getParentActivity()==a && !SharedConfig.appLocked && code!=BiometricPrompt.ERROR_USER_CANCELED && code!=BiometricPrompt.ERROR_CANCELED)pin.run();
@@ -120,7 +121,10 @@ public class DGramVaultActivity extends RosePage {
         close.setOnClickListener(v->finishFragment(false));
         return content;
     }
-    static int seconds(){return MessagesController.getGlobalMainSettings().getInt("dgram.vault.timeout",60);}
+    static int seconds(){
+        int time=MessagesController.getGlobalMainSettings().getInt("dgram.vault.timeout",60);
+        return time==15 || time==30 || time==180 || time==300 ? time : 60;
+    }
     private boolean valid(){return user!=0 && user==UserConfig.getInstance(currentAccount).getClientUserId() &&
         currentAccount==UserConfig.selectedAccount && !SharedConfig.passcodeHash.isEmpty();}
     @Override String title(){return "Скрытые папки";}
@@ -145,7 +149,7 @@ public class DGramVaultActivity extends RosePage {
     }
     @Override void populate(){
         body.removeAllViews();
-        if(!valid())return;
+        if(!valid() || SharedConfig.appLocked || SharedConfig.isWaitingForPasscodeEnter)return;
         if(index==null)try{index=new DGramVaultIndex(MessagesController.getMainSettings(currentAccount),user);folder=index.selected;}catch(Exception e){error();}
         if(pending!=null){
             if(index==null){row(card(null),"Повторить открытие папок",null,null,this::populate);return;}
@@ -457,6 +461,8 @@ public class DGramVaultActivity extends RosePage {
                 else if (did > 0) args.putLong("user_id", did);
                 else args.putLong("chat_id", -did);
                 ChatActivity chat = new ChatActivity(args);
+                chat.setCurrentAccount(currentAccount);
+                chat.dgramVaultOwner = user;
                 chat.dgramAuthorizedDialog = did;
                 presentFragment(chat);
     }
