@@ -141,6 +141,7 @@ public class DGramSettingsActivity extends RosePage {
         toggle(design,"Разделители DGram","Линии между строками настроек DGram","dividers",true);
         toggle(design,"Скрыть статус в заголовке","Эмодзи или звезда над списком чатов","hideTitleStatus",false);
         LinearLayout lock=section("Конфиденциальность");
+        row(lock,"Прокси Telegram","Список серверов и параметры подключения",null,()->presentFragment(new ProxyListActivity()));
         toggle(lock,"ID и дата-центр фото","Добавляет в меню профиля сведения из локального кэша","showIdAndDc",false);
         toggle(lock,"Скрывать мой номер","В шапке настроек и строке телефона своего профиля. Не меняет видимость в Telegram.","hidePhoneNumber",false);
         LinearLayout dialogs=section("Чаты");
@@ -166,6 +167,22 @@ public class DGramSettingsActivity extends RosePage {
         toggle(gestures,"Переход к следующему каналу","Потянуть вверх в конце канала","nextChannel",true);
         LinearLayout animation=section("Анимации");
         LinearLayout performance=section("Производительность");
+        SharedPreferences push=MessagesController.getGlobalNotificationsSettings();
+        boolean keep=push.getBoolean("pushService",MessagesController.getMainSettings(org.telegram.messenger.UserConfig.selectedAccount)
+            .getBoolean("keepAliveService",false));
+        row(performance,"Фоновая служба уведомлений","Общая настройка Telegram. Android может ограничивать работу в фоне.",keep,()->{
+            push.edit().putBoolean("pushService",!keep).apply();
+            org.telegram.messenger.ApplicationLoader.startPushService();
+            populate();
+        });
+        row(performance,"Закрыть окно DGram","Убрать из недавних приложений. Фоновые службы продолжат работу.",null,()->{
+            if(getParentActivity()==null)return;
+            showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Закрыть окно DGram?")
+                .setMessage("Завершите запись и сохраните несохранённые изменения перед закрытием.")
+                .setNegativeButton("Отмена",null).setPositiveButton("Закрыть",(d,i)->{
+                    if(getParentActivity()!=null)getParentActivity().finishAndRemoveTask();
+                }).create());
+        });
         LinearLayout info=section("Дополнительные функции");
         int revision=1;
         boolean fresh=flag("markNew",true) && prefs().getInt("dgram.seenRevision",0)<revision;
