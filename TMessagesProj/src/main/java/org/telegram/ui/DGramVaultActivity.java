@@ -54,13 +54,16 @@ public class DGramVaultActivity extends RosePage {
         for (TLRPC.Dialog dialog : source) if (!hidden.contains(Long.toString(dialog.id))) visible.add(dialog);
         return visible;
     }
-    private String title(long id) {
+    private TLObject peerObject(long id) {
         long peer = id;
         if (DialogObject.isEncryptedDialog(id)) {
             TLRPC.EncryptedChat chat = getMessagesController().getEncryptedChat(DialogObject.getEncryptedChatId(id));
             if (chat != null) peer = chat.user_id;
         }
-        TLObject obj = getMessagesController().getUserOrChat(peer);
+        return getMessagesController().getUserOrChat(peer);
+    }
+    private String title(long id) {
+        TLObject obj = peerObject(id);
         return obj == null ? Long.toString(id) : DialogObject.getDialogTitle(obj);
     }
     static boolean hideIcon(){
@@ -119,7 +122,32 @@ public class DGramVaultActivity extends RosePage {
             0x44474c,org.telegram.messenger.R.drawable.outline_header_lock_24);
         close.setContentDescription("Заблокировать скрытые папки");
         close.setOnClickListener(v->finishFragment(false));
-        return content;
+        if(pending!=null)return content;
+        LinearLayout page=column(context);
+        page.setBackgroundColor(bg);
+        page.addView(content,new LinearLayout.LayoutParams(-1,0,1f));
+        body.setPadding(dp(12),dp(8),dp(12),dp(16));
+        TextView lock=label("Заблокировать",16,readable(accent,panel),true);
+        lock.setGravity(android.view.Gravity.CENTER);
+        lock.setMinHeight(dp(52));
+        lock.setPadding(dp(12),dp(10),dp(12),dp(10));
+        lock.setBackground(new DGramFill(DGramPalette.style(1),dp(22),245));
+        lock.setOnClickListener(v->finishFragment(false));
+        lock.setAccessibilityDelegate(new View.AccessibilityDelegate(){
+            @Override public void onInitializeAccessibilityNodeInfo(View host,android.view.accessibility.AccessibilityNodeInfo info){
+                super.onInitializeAccessibilityNodeInfo(host,info);
+                info.setClassName(Button.class.getName());
+            }
+        });
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
+        lp.setMargins(dp(12),dp(6),dp(12),dp(12));
+        page.addView(lock,lp);
+        page.setOnApplyWindowInsetsListener((v,insets)->{
+            v.setPadding(0,0,0,Math.min(dp(56),insets.getSystemWindowInsetBottom()));
+            return insets;
+        });
+        fragmentView=page;
+        return page;
     }
     static int seconds(){
         int time=MessagesController.getGlobalMainSettings().getInt("dgram.vault.timeout",60);
@@ -197,10 +225,16 @@ public class DGramVaultActivity extends RosePage {
         chats.addView(search,-1,-2);
         LinearLayout results=column(body.getContext());
         chats.addView(results,-1,-2);
+        Runnable refresh=()->{
+            if(search.isAttachedToWindow() && !isPaused())renderHidden(results,search.getText().toString());
+        };
         search.addTextChangedListener(new android.text.TextWatcher(){
             public void beforeTextChanged(CharSequence value,int start,int count,int after){}
             public void onTextChanged(CharSequence value,int start,int before,int count){}
-            public void afterTextChanged(android.text.Editable value){renderHidden(results,value.toString());}
+            public void afterTextChanged(android.text.Editable value){
+                search.removeCallbacks(refresh);
+                search.postDelayed(refresh,100);
+            }
         });
         renderHidden(results,search.getText().toString());
         if(index!=null)row(chats,"Добавить чат",null,null,this::add);
@@ -228,6 +262,7 @@ public class DGramVaultActivity extends RosePage {
         row(top,"Блокировка при бездействии",seconds()+" с",null,()->{
             int[] times={15,30,60,180,300};
             showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Заблокировать DGram через").setItems(new String[]{"15 секунд","30 секунд","1 минуту","3 минуты","5 минут"},(d,i)->{
+                if(!canEdit() || isPaused())return;
                 MessagesController.getGlobalMainSettings().edit().putInt("dgram.vault.timeout",times[i]).apply();
                 if(getParentActivity() instanceof LaunchActivity)((LaunchActivity)getParentActivity()).resetVaultTimer();
                 populate();
@@ -312,6 +347,19 @@ public class DGramVaultActivity extends RosePage {
                 LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,dp(26));
                 lp.setMarginEnd(dp(10));
                 item.addView(badge,1,lp);
+            }
+            TLObject peer=peerObject(did);
+            if(peer instanceof TLRPC.Chat || peer instanceof TLRPC.User){
+                org.telegram.ui.Components.AvatarDrawable placeholder=new org.telegram.ui.Components.AvatarDrawable();
+                placeholder.setInfo(currentAccount,peer);
+                org.telegram.ui.Components.BackupImageView avatar=new org.telegram.ui.Components.BackupImageView(body.getContext());
+                avatar.getImageReceiver().setAllowLoadingOnAttachedOnly(true);
+                avatar.setRoundRadius(dp(24));
+                avatar.setForUserOrChat(peer,placeholder);
+                avatar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                LinearLayout.LayoutParams photo=new LinearLayout.LayoutParams(dp(48),dp(48));
+                photo.setMarginEnd(dp(12));
+                item.addView(avatar,0,photo);
             }
         }
         if(matches.isEmpty())row(results,!q.isEmpty()?"Ничего не найдено":unreadOnly?"Нет непрочитанных":"Нет скрытых чатов",null,null,null);
