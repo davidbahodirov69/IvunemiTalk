@@ -710,7 +710,9 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
                     if (dialogsCount <= 10 || TextUtils.isEmpty(textView.getText().toString())) {
                         return;
                     }
-                    String query = textView.getText().toString();
+                    if (lastMessageObject == null) return;
+                    String query = lastMessageObject.getMusicAuthor();
+                    if (TextUtils.isEmpty(query)) return;
                     if (parentActivity.getActionBarLayout().getLastFragment() instanceof DialogsActivity) {
                         DialogsActivity dialogsActivity = (DialogsActivity) parentActivity.getActionBarLayout().getLastFragment();
                         if (!dialogsActivity.onlyDialogsAdapter()) {
@@ -2382,6 +2384,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             dismiss();
         } else {
             if (messageObject == null) {
+                roseLyrics.clear();lyricTrack=null;lyricAt=-2;
                 lastMessageObject = null;
                 return;
             }

@@ -218,11 +218,11 @@ public class DGramSettingsActivity extends RosePage {
                 }).create());
         });
         LinearLayout info=section("Дополнительные функции");
-        int revision=1;
+        int revision=2;
         boolean fresh=flag("markNew",true) && prefs().getInt("dgram.seenRevision",0)<revision;
-        row(info,fresh?"Что нового в DGram · Новое":"Что нового в DGram","Значки вкладок, экспорт и плеер",null,()->{
+        row(info,fresh?"Что нового в DGram · Новое":"Что нового в DGram","Vault, прокси, фильтры и музыка",null,()->{
             showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Что нового")
-                .setMessage("Главный экран → Значки вкладок позволяет выбрать отдельный значок для каждой вкладки.\n\nУдерживайте кнопку копирования в режиме выделения для экспорта TXT или JSON.\n\nВ разделе Медиа можно настроить цвет шкалы по обложке.")
+                .setMessage("Vault открывает чат по нажатию. Удерживайте строку для переноса.\n\nВ разделе Конфиденциальность при активном прокси доступно временное исключение для текущего аккаунта.\n\nФильтр сообщений поддерживает шаблоны. Для текста песни LRC удерживайте имя исполнителя в плеере.")
                 .setPositiveButton("Понятно",(d,i)->{
                     prefs().edit().putInt("dgram.seenRevision",revision).apply();
                     populate();
