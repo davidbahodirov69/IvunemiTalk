@@ -133,6 +133,7 @@ final class DGramStudio extends RosePage {
             effect(optics,"Дополнительное размытие","blur",44);
             effect(optics,"Преломление","refraction",56);
             effect(optics,"Увеличение","zoom",42);
+        if(android.os.Build.VERSION.SDK_INT>=33)effect(optics,"Цветное преломление по краям","dispersion",0);
         }
         effect(optics,"Растяжение","stretch",64);
         effect(optics,"Пружина","spring",52);

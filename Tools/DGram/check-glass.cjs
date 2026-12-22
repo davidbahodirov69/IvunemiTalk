@@ -10,7 +10,7 @@ const program=fs.readFileSync('TMessagesProj/src/main/java/org/telegram/ui/DGram
 let why='';
 const e=sk.RuntimeEffect.Make(program,msg=>why+=msg);
 assert.ok(e,why);
-assert.equal(e.getUniformFloatCount(),10);
+assert.equal(e.getUniformFloatCount(),11);
 const w=360,h=78;
 const surface=sk.MakeSurface(w,h);
 const c=surface.getCanvas();
@@ -22,16 +22,17 @@ const orig=surface.makeImageSnapshot();
 const src=orig.makeShaderOptions(sk.TileMode.Clamp,sk.TileMode.Clamp,sk.FilterMode.Linear,sk.MipmapMode.None);
 const info={width:w,height:h,colorType:sk.ColorType.RGBA_8888,alphaType:sk.AlphaType.Unpremul,colorSpace:sk.ColorSpace.SRGB};
 const raw=orig.readPixels(0,0,info);
-for(const cx of [62,180,298])for(const [name,fx] of Object.entries({off:[0,0,0,0],refraction:[.75,0,0,0],zoom:[0,.7,0,0],glint:[0,0,1,0],blur:[0,0,0,2.6],all:[.56,.42,.68,1.3]})){
-const shader=e.makeShaderWithChildren([cx,39,55,30,...fx,27,1],[src]);paint.setShader(shader);
+for(const pressure of [0,1,1.15])for(const cx of [62,180,298])for(const [name,fx] of Object.entries({off:[0,0,0,0],refraction:[.75,0,0,0],zoom:[0,.7,0,0],glint:[0,0,1,0],blur:[0,0,0,2.6],dispersion:[0,0,0,0],all:[.56,.42,.68,1.3]})){
+const shader=e.makeShaderWithChildren([cx,39,55,30,...fx,27,pressure,name==='dispersion'||name==='all'?1:0],[src]);paint.setShader(shader);
 c.clear(sk.TRANSPARENT);c.drawPaint(paint);
 const frame=surface.makeImageSnapshot();const out=frame.readPixels(0,0,info);let changed=0,outside=0;
 for(let p=0;p<raw.length;p+=4){
 const x=(p/4)%w,y=Math.floor(p/(4*w));
 if(Math.max(...[0,1,2,3].map(j=>Math.abs(out[p+j]-raw[p+j])))>1){
-changed++;if(Math.abs(x+.5-cx)>55||Math.abs(y+.5-39)>30)outside++;
+changed++;const dx=Math.max(Math.abs(x+.5-cx)-28,0),dy=Math.max(Math.abs(y+.5-39)-3,0);
+if(dx*dx+dy*dy>=27*27)outside++;
 }}
 assert.equal(outside,0,name);if(name==='off')assert.equal(changed,0);else assert.ok(changed>10,name);
-console.log({cx,name,changed,outside});frame.delete();shader.delete();
+console.log(JSON.stringify({pressure,cx,name,changed,outside}));frame.delete();shader.delete();
 }
 })().catch(err=>{console.error(String(err));process.exitCode=1});

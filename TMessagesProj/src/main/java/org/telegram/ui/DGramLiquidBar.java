@@ -24,7 +24,7 @@ final class DGramLiquidBar extends LayerDrawable {
     private final SpringAnimation travel=new SpringAnimation(new FloatValueHolder(0f));
     private final SpringAnimation lift=new SpringAnimation(new FloatValueHolder(0f));
     private float center=Float.NaN, destination=Float.NaN, speed, pressure;
-    private float stretch, bend, zoom, glint, haze, glow;
+    private float stretch, bend, zoom, glint, haze, glow, dispersion;
     private int accent, lastHeight;
     private boolean enabled, animate, pressed, failed;
     private boolean flat;
@@ -63,6 +63,7 @@ final class DGramLiquidBar extends LayerDrawable {
         zoom=amount("zoom",42);
         glint=DGramPalette.rimMode()==2?0:amount("glint",68);
         haze=amount("blur",44);
+        dispersion=amount("dispersion",0);
         glow=amount("drop",72);
         float bounce=amount("spring",52);
         animate=enabled && SharedConfig.animationsEnabled() && bounce>0
@@ -91,8 +92,13 @@ final class DGramLiquidBar extends LayerDrawable {
     void follow(float target,boolean down){
         if(!enabled)return;
         if(Float.isNaN(target) || Float.isInfinite(target)){
+            if(Float.isNaN(center) && !pressed && !lift.isRunning() && pressure==0f)return;
             travel.cancel();
+            lift.cancel();
+            speed=pressure=0f;
+            pressed=false;
             center=destination=Float.NaN;
+            invalidateSelf();
             return;
         }
         if(!animate && pressed!=down)host.postInvalidateOnAnimation();
@@ -141,11 +147,11 @@ final class DGramLiquidBar extends LayerDrawable {
         float radius=Math.min(halfH,halfW)*.91f;
         boolean rendered=false;
         if(!failed && Build.VERSION.SDK_INT>=33 && canvas.isHardwareAccelerated() &&
-                (bend>0 || zoom>0 || haze>0)){
+                (bend>0 || zoom>0 || haze>0 || dispersion>0 || glint>0)){
             try{
                 if(optics==null)optics=new Lens33();
                 optics.draw(canvas,getDrawable(0),host.getWidth(),host.getHeight(),pill,radius,
-                        bend,zoom,glint,haze,pressure);
+                        bend,zoom,glint,haze,pressure,dispersion);
                 rendered=true;
             }catch(RuntimeException unavailable){
                 if(optics!=null)optics.dispose();
@@ -180,7 +186,7 @@ final class DGramLiquidBar extends LayerDrawable {
 
     private interface Optics {
         void draw(Canvas out,Drawable base,int w,int h,RectF rect,float radius,
-                  float bend,float zoom,float glint,float haze,float pressure);
+                  float bend,float zoom,float glint,float haze,float pressure,float dispersion);
         void dispose();
     }
 
@@ -188,7 +194,7 @@ final class DGramLiquidBar extends LayerDrawable {
     private static final class Lens33 implements Optics {
         // Rounded capsule distance and its normal. Offset only samples inside the original bar.
         private static final String PROGRAM=
-            "uniform shader scene; uniform float4 box; uniform float4 fx; uniform float2 shape;"+
+            "uniform shader scene; uniform float4 box; uniform float4 fx; uniform float3 shape;"+
             "half4 main(float2 xy){"+
             " float2 p=xy-box.xy; float r=shape.x; float2 q=abs(p)-box.zw+float2(r);"+
             " float2 outside=max(q,float2(0.0)); float len=length(outside);"+
@@ -201,6 +207,10 @@ final class DGramLiquidBar extends LayerDrawable {
             " float2 stepX=float2(fx.w,0.0); float2 stepY=stepX.yx;"+
             " half4 col=scene.eval(uv);"+
             " if(fx.w>0.01){col=col*0.40+(scene.eval(uv+stepX)+scene.eval(uv-stepX)+scene.eval(uv+stepY)+scene.eval(uv-stepY))*0.15;}"+
+            " if(shape.z>0.0){"+
+            " float2 shift=n*(edge*shape.z*r*0.065);"+
+            " half red=scene.eval(uv+shift).r; half blue=scene.eval(uv-shift).b;"+
+            " col.rb=mix(col.rb,min(half2(col.a),half2(red,blue)),half(edge*shape.z));}"+
             " float lum=dot(n,float2(-0.54,-0.84));"+
             " float shine=pow(abs(lum),5.0)*(1.0-smoothstep(0.0,0.20,t))*fx.z;"+
             " col.rgb=mix(col.rgb,half3(col.a),half(shine*0.55));"+
@@ -209,7 +219,7 @@ final class DGramLiquidBar extends LayerDrawable {
         private final android.graphics.RenderNode node=new android.graphics.RenderNode("DGram tab backdrop");
         private float x=Float.NaN,y,w0,h0,press;
         @Override public void draw(Canvas out,Drawable base,int w,int h,RectF rect,float radius,
-                    float bend,float zoom,float glint,float haze,float pressure){
+                    float bend,float zoom,float glint,float haze,float pressure,float dispersion){
             float px=rect.centerX(),py=rect.centerY(),hw=rect.width()*.5f,hh=rect.height()*.5f;
             node.setPosition(0,0,w,h);
             Canvas recording=node.beginRecording();
@@ -217,7 +227,7 @@ final class DGramLiquidBar extends LayerDrawable {
             if(px!=x || py!=y || hw!=w0 || hh!=h0 || pressure!=press){
                 shader.setFloatUniform("box",px,py,hw,hh);
                 shader.setFloatUniform("fx",bend,zoom,glint,haze*hh*.095f);
-                shader.setFloatUniform("shape",radius,pressure);
+                shader.setFloatUniform("shape",radius,pressure,dispersion);
                 node.setRenderEffect(android.graphics.RenderEffect.createRuntimeShaderEffect(shader,"scene"));
                 x=px;y=py;w0=hw;h0=hh;press=pressure;
             }
