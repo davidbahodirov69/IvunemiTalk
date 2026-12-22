@@ -78,7 +78,7 @@ abstract class RosePage extends BaseFragment {
         t.setText(value);
         t.setTextColor(color);
         t.setTextSize(size);
-        if (bold) t.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        if (bold) t.setTypeface(DGramSettingsActivity.flag("systemBold",false)?Typeface.DEFAULT_BOLD:Typeface.create("sans-serif-medium",Typeface.NORMAL));
         return t;
     }
     LinearLayout card(String name) {

@@ -126,6 +126,7 @@ public class DGramSettingsActivity extends RosePage {
         empty=label("Настройки не найдены",15,muted,false);
         body.addView(empty);
         LinearLayout design=section("Внешний вид");
+        toggle(design,"Системный жирный шрифт","Вместо среднего начертания в настройках DGram","systemBold",false);
         String[] events={"По календарю","Снег","Фейерверк","Без украшений"};
         int event=decoration();
         row(design,"Праздничное оформление",events[event],null,()->showDialog(new AlertDialog.Builder(getParentActivity())
@@ -143,6 +144,7 @@ public class DGramSettingsActivity extends RosePage {
         toggle(lock,"ID и дата-центр фото","Добавляет в меню профиля сведения из локального кэша","showIdAndDc",false);
         toggle(lock,"Скрывать мой номер","В шапке настроек и строке телефона своего профиля. Не меняет видимость в Telegram.","hidePhoneNumber",false);
         LinearLayout dialogs=section("Чаты");
+        toggle(dialogs,"Ограничить повторные диакритические знаки","В превью списка чатов, после четырёх знаков подряд","filterZalgo",false);
         toggle(dialogs,"Карандаш вместо «изменено»","В подписи времени сообщения","editPen",false);
         toggle(dialogs,"Скрыть стрелку пересылки","Рядом с сообщением","noShare",false);
         toggle(dialogs,"Компактные стикеры","75 % обычного размера, кроме эмодзи и кубиков","smallSticker",false);
@@ -154,6 +156,8 @@ public class DGramSettingsActivity extends RosePage {
         LinearLayout vault=section("Скрытые папки");
         LinearLayout chats=section("Переводчик");
         LinearLayout media=section("Медиа");
+        toggle(media,"Цвет шкалы из обложки","В музыкальном плеере при загрузке изображения","artColor",false);
+        toggle(media,"Скруглённые обложки","В музыкальном плеере с широкой шкалой","roundArtwork",false);
         LinearLayout gestures=section("Жесты");
         toggle(gestures,"Переход к следующей теме","Потянуть вверх в конце темы","nextTopic",true);
         toggle(gestures,"Переход к следующему каналу","Потянуть вверх в конце канала","nextChannel",true);

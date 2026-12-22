@@ -163,6 +163,35 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
     private boolean castAvailable;
     private LineProgressView progressView;
     private SeekBarView seekBarView;
+    private int roseArtColor;
+
+    private void updateArtColor(Bitmap bitmap) {
+        if (!org.telegram.ui.DGramSettingsActivity.flag("artColor",false)) return;
+        roseArtColor = 0;
+        if (bitmap != null && !bitmap.isRecycled() && (android.os.Build.VERSION.SDK_INT < 26 || bitmap.getConfig() != Bitmap.Config.HARDWARE)) {
+            int r=0,g=0,b=0,n=0;
+            for (int y=1;y<=5;y++) for(int x=1;x<=5;x++) {
+                int c=bitmap.getPixel(bitmap.getWidth()*x/6,bitmap.getHeight()*y/6);
+                if(android.graphics.Color.alpha(c)<128)continue;
+                r+=android.graphics.Color.red(c);
+                g+=android.graphics.Color.green(c);
+                b+=android.graphics.Color.blue(c);
+                n++;
+            }
+            if (n>0) {
+                float[] hsv=new float[3];
+                android.graphics.Color.RGBToHSV(r/n,g/n,b/n,hsv);
+                if (hsv[1]>.12f) {
+                    hsv[1]=Math.max(.55f,hsv[1]);
+                    hsv[2]=androidx.core.graphics.ColorUtils.calculateLuminance(getThemedColor(Theme.key_player_background))>.45?.52f:1f;
+                    roseArtColor=android.graphics.Color.HSVToColor(hsv);
+                }
+            }
+        }
+        int color=roseArtColor!=0?roseArtColor:getThemedColor(Theme.key_player_progress);
+        if(seekBarView!=null)seekBarView.setOuterColor(color);
+        if(progressView!=null)progressView.setProgressColor(color);
+    }
     private SimpleTextView timeTextView;
     private ActionBarMenuItem playbackSpeedButton;
     private SpeedIconDrawable speedIcon;
@@ -583,6 +612,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             @Override
             protected void onImageUpdated(ImageReceiver imageReceiver) {
                 final Bitmap b = imageReceiver.getBitmap();
+                updateArtColor(b);
                 final int padding = (b != null && imageReceiver.hasImageLoaded() || imageReceiver.hasBitmapImage()) ? AndroidUtilities.dp(64) : 0;
                 setCustomPaddingRight(padding, true);
                 if (blurredView.getTag() != null) {
@@ -651,7 +681,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
                 return super.onTouch(ev);
             }
         };
-        seekBarView.setLineWidth(4);
+        seekBarView.setLineWidth(org.telegram.ui.DGramSettingsActivity.flag("roundArtwork",false)?6:4);
         seekBarView.setDelegate(new SeekBarView.SeekBarViewDelegate() {
             @Override
             public void onSeekBarDrag(boolean stop, float progress) {
@@ -1486,7 +1516,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
 
         bigAlbumConver = new BackupImageView(context);
         bigAlbumConver.setAspectFit(true);
-        bigAlbumConver.setRoundRadius(dp(8));
+        bigAlbumConver.setRoundRadius(dp(org.telegram.ui.DGramSettingsActivity.flag("roundArtwork",false)?28:8));
         bigAlbumConver.setScaleX(0.9f);
         bigAlbumConver.setScaleY(0.9f);
         blurredView.addView(bigAlbumConver, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.LEFT | Gravity.TOP, 30, 30, 30, 30));
@@ -3229,7 +3259,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
                         onImageUpdated(imageReceiver);
                     }
                 });
-                imageViews[i].setRoundRadius(dp(4));
+                imageViews[i].setRoundRadius(dp(org.telegram.ui.DGramSettingsActivity.flag("roundArtwork",false)?18:4));
                 if (i == 1) {
                     imageViews[i].setVisibility(GONE);
                 }
@@ -3634,7 +3664,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             nextButton.setLayerColor("Rectangle 4", iconColor);
         }
         if (seekBarView != null) {
-            seekBarView.setOuterColor(getThemedColor(Theme.key_player_progress));
+            seekBarView.setOuterColor(roseArtColor!=0?roseArtColor:getThemedColor(Theme.key_player_progress));
         }
         if (playbackSpeedButton != null) {
             final float currentPlaybackSpeed = MediaController.getInstance().getPlaybackSpeed(true);

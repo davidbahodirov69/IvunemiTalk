@@ -2848,6 +2848,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 messageStringFinal = messageString;
             }
 
+            if (messageStringFinal != null && org.telegram.ui.DGramSettingsActivity.flag("filterZalgo", false)) {
+                messageStringFinal = limitPreviewMarks(messageStringFinal);
+            }
             Layout.Alignment align = isForum && LocaleController.isRTL ? Layout.Alignment.ALIGN_OPPOSITE : Layout.Alignment.ALIGN_NORMAL;
             if ((useForceThreeLines || SharedConfig.useThreeLinesLayout) && !hasTags()) {
                 if (thumbsCount > 0 && messageNameString != null) {
@@ -5070,6 +5073,25 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
     private int starBgColor;
     private Drawable starFg, starBg;
+
+    private static CharSequence limitPreviewMarks(CharSequence source) {
+        android.text.SpannableStringBuilder clean = null;
+        int count = 0;
+        for (int i = 0; i < source.length();) {
+            int cp = Character.codePointAt(source, i);
+            int end = i + Character.charCount(cp);
+            int type = Character.getType(cp);
+            if ((type == Character.NON_SPACING_MARK || type == Character.ENCLOSING_MARK)
+                    && cp != 0x20e3 && !(cp >= 0xfe00 && cp <= 0xfe0f) && !(cp >= 0xe0100 && cp <= 0xe01ef)) {
+                if (++count > 4) {
+                    if (clean == null) clean = new android.text.SpannableStringBuilder(source);
+                    clean.replace(i, end, end-i == 1 ? "\u200b" : "\u200b\u200b");
+                }
+            } else count = 0;
+            i = end;
+        }
+        return clean == null ? source : clean;
+    }
 
     public boolean drawAvatarOverlays(Canvas canvas) {
         boolean needInvalidate = false, stars = false;
