@@ -21,6 +21,22 @@ public final class DGramIncoming {
     private final LinkedHashMap<String,String[]> recent=new LinkedHashMap<>();
     private final Set<ChatMessageCell> visible=Collections.newSetFromMap(new WeakHashMap<ChatMessageCell,Boolean>());
     private int epoch;
+    private LanguageIdentifier detector;
+    private Translator engine;
+    private String engineLanguage;
+    private void releaseModels(){
+        if(detector!=null){detector.close();detector=null;}
+        if(engine!=null){engine.close();engine=null;}
+        engineLanguage=null;
+    }
+    private void modelFailure(int token){
+        if(token!=epoch)return;
+        working=false;
+        target=null;
+        pending.clear();
+        releaseModels();
+        warn("Локальный перевод недоступен. Проверьте установленные языки.");
+    }
     private boolean enabled,working,warned,offered;
     private void offerPackages(int token,String source){
         if(offered || !active(token) || page.isPeerNoForwards())return;
@@ -56,6 +72,7 @@ public final class DGramIncoming {
     DGramIncoming(ChatActivity p,int a,long d){page=p;account=a;dialog=d;}
     void stop(){
         epoch++;enabled=false;filters=null;target=null;working=false;offered=false;pending.clear();recent.clear();warned=false;
+        releaseModels();
         for(ChatMessageCell c:new ArrayList<>(visible)) if(c!=null)c.roseSetCard(null);
     }
     void start(){
@@ -93,7 +110,7 @@ public final class DGramIncoming {
         pending.put(c,m);pump();
     }
     private boolean eligible(MessageObject m){
-        if(m==null || page.isPeerNoForwards() || m.messageOwner==null || m.getDialogId()!=dialog || m.type!=MessageObject.TYPE_TEXT ||
+        if(m==null || m.deleted || m.isEphemeral() || page.isPeerNoForwards() || m.messageOwner==null || m.getDialogId()!=dialog || m.type!=MessageObject.TYPE_TEXT ||
             m.isOutOwner() || m.isSponsored() || m.isSecret() || m.translated || m.getId()<=0 ||
             m.messageOwner.ttl!=0 || m.messageOwner.ttl_period!=0 || m.messageOwner.noforwards ||
             !TextUtils.equals(m.messageText,m.messageOwner.message) || TextUtils.isEmpty(m.messageOwner.message) ||
@@ -113,26 +130,35 @@ public final class DGramIncoming {
             if(hit!=null){show(c,m,hit);continue;}
             working=true;
             int token=epoch;
-            LanguageIdentifier detector=LanguageIdentification.getClient();
+            try {
+            if(detector==null)detector=LanguageIdentification.getClient();
             detector.identifyLanguage(input).addOnCompleteListener(t->{
-                detector.close();
                 if(token!=epoch)return;
                 if(!active(token)){working=false;return;}
-                String tag=t.isSuccessful()?t.getResult():"und";
+                if(!visible.contains(c) || c.getMessageObject()!=m || !eligible(m) || !input.equals(m.messageOwner.message)){
+                    working=false;pump();return;
+                }
+                if(!t.isSuccessful() || t.getResult()==null){working=false;warn("Не удалось определить язык");pump();return;}
+                String tag=t.getResult();
                 String source=TranslateLanguage.fromLanguageTag(tag);
-                if(source==null || source.equals(target) || !visible.contains(c) || c.getMessageObject()!=m){
+                if(source==null || source.equals(target)){
                     if(source==null && !"und".equals(tag))warn("Нет локальной модели для языка "+tag);
-                    if(source!=null && !source.equals(target)){working=false;pump();return;}
                     done(token,c,m,input,source,null);return;
                 }
-                Translator engine=Translation.getClient(new TranslatorOptions.Builder().setSourceLanguage(source).setTargetLanguage(target).build());
+                try {
+                if(engine==null || !source.equals(engineLanguage)){
+                    if(engine!=null){engine.close();engine=null;}
+                    engine=Translation.getClient(new TranslatorOptions.Builder().setSourceLanguage(source).setTargetLanguage(target).build());
+                    engineLanguage=source;
+                }
                 engine.translate(input).addOnCompleteListener(result->{
-                    engine.close();
-                    if(active(token) && !result.isSuccessful())
+                    if(active(token) && !result.isSuccessful() && visible.contains(c) && c.getMessageObject()==m && eligible(m))
                         offerPackages(token,source);
                     done(token,c,m,input,source,result.isSuccessful()?result.getResult():null);
                 });
+                } catch(RuntimeException unavailable){modelFailure(token);}
             });
+            } catch(RuntimeException unavailable){modelFailure(token);}
             return;
         }
     }
@@ -141,6 +167,7 @@ public final class DGramIncoming {
         working=false;
         if(!active(token))return;
         if(page.isPeerNoForwards()){stop();return;}
+        if(!eligible(m) || !input.equals(m.messageOwner.message)){pump();return;}
         String[] data={source,output};
         if(recent.size()>=64)recent.remove(recent.keySet().iterator().next());
         if(output!=null || source==null || source.equals(target))recent.put(input,data);
@@ -166,7 +193,9 @@ public final class DGramIncoming {
             body.setTextSize(dp(16));paint.setTextSize(dp(13));
         }
         public boolean valid(){
-            return owner==cell.getMessageObject() && !owner.translated && original.equals(owner.messageOwner.message);
+            return owner==cell.getMessageObject() && owner.messageOwner!=null && !owner.deleted && !owner.translated
+                && !owner.messageOwner.noforwards && owner.messageOwner.ttl==0 && owner.messageOwner.ttl_period==0
+                && original.equals(owner.messageOwner.message);
         }
         public boolean hide(){return valid() && !both;}
         public int measure(int w){
