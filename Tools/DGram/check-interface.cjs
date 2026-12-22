@@ -74,4 +74,18 @@ has('ui/DGramLiquidBar','lightTransform.setTranslate','rim.getShader().setLocalM
 has('ui/DGramMedia','choice("screenTone",TONE)','choice("screenLight",LIGHT)','flag("holdZoom",false)');
 has('ui/Components/InstantCameraView2','DGramMedia.screenTone()','DGramMedia.screenLight()','attributes.screenBrightness = previousWindowBrightness','if (!holdZoom) animateZoomReset()','pinchOrigin = holdZoom ? zoomProgress : 0f');
 has('ui/PhotoViewer','!allowLoopingOnPause() && DGramSettingsActivity.flag("pauseVideo", false)','DGramSettingsActivity.flag("volumeKeys", true)');
+has('ui/Cells/ChatMessageCell','roseHideReactions(messageObject)','"hidePrivate"','"hideChannel" : "hideGroup"','"smallSticker"','"noShare"','"editPen"','getFormatterDayWithSeconds()');
+has('ui/Components/ChatActivityEnterView','flag("literal", false)');
+has('messenger/LocaleController','flag("exactNumbers", false)','rounded[0] = number');
+has('messenger/NotificationsController','flag("noDelay", false)');
+has('ui/ActionBar/ActionBar','roseEvent()','roseFireworks.onDraw','roseSnow.onDraw','DGramPalette.economy()');
+has('ui/Cells/DialogCell','limitPreviewMarks(messageStringFinal)','++count > 4');
+has('ui/ChatActivity','isTopic ? "nextTopic" : "nextChannel"','"topicPanel"','"wideChannel"','roseChooseExport()','snapshot.equals(roseSelection())','m.isSecretMedia()','m.messageOwner.ttl_period>0','selectedMessagesCanCopyIds[0].get(m.getId())','m.isEphemeral()','m.deleted','m.messageOwner.noforwards','Intent.ACTION_CREATE_DOCUMENT','openOutputStream(uri,"wt")');
+has('messenger/MessageObject','flag("wideChannel", false)','!channel.megagroup');
+has('ui/DGramNavigation','ICONS.length','dgram.tabs.icon.','editIcon(id)');
+has('ui/MainTabsActivity','setTabAnimation(DGramNavigation.icon(id))');
+has('ui/Components/AudioPlayerAlert','updateArtColor(b)','Bitmap.Config.HARDWARE','"musicDots"','isMessagePaused()','"roundArtwork"');
+has('ui/DGramSettingsActivity','toggleForceDisableTabletMode()','"EnableInAppVibrate"','"dgram.seenRevision"','"markNew"');
+has('ui/DGramSettingsActivity','getGlobalNotificationsSettings()','push.edit().putBoolean("pushService",!keep)','ApplicationLoader.startPushService()','finishAndRemoveTask()','new ProxyListActivity()');
+excludes('ui/DGramSettingsActivity',/killProcess\(|System\.exit\(/);
 console.log(count+' source assertions passed across '+cache.size+' files. No Android runtime coverage.');
