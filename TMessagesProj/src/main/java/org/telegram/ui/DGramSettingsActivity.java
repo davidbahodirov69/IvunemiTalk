@@ -181,6 +181,8 @@ public class DGramSettingsActivity extends RosePage {
         LinearLayout vault=section("Скрытые папки");
         LinearLayout chats=section("Переводчик");
         LinearLayout media=section("Медиа");
+        toggle(media,"Анимация обложки","Плавное изменение масштаба при воспроизведении музыки","musicMotion",false);
+        row(media,"Текст песни LRC","Удерживайте имя исполнителя в плеере и вставьте текст с отметками времени. Хранится до смены трека или закрытия плеера.",null,null);
         toggle(media,"Частицы вдоль шкалы","Движутся при воспроизведении музыки. Отключаются при экономии DGram","musicDots",false);
         toggle(media,"Цвет шкалы из обложки","В музыкальном плеере при загрузке изображения","artColor",false);
         toggle(media,"Скруглённые обложки","В музыкальном плеере с широкой шкалой","roundArtwork",false);

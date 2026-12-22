@@ -164,6 +164,64 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
     private LineProgressView progressView;
     private SeekBarView seekBarView;
     private int roseArtColor;
+    private final java.util.TreeMap<Integer,String> roseLyrics=new java.util.TreeMap<>();
+    private MessageObject lyricTrack;
+    private int lyricAt=-2;
+    private final boolean animateArtwork=org.telegram.ui.DGramSettingsActivity.flag("musicMotion",false);
+
+    private void editLyrics() {
+        final MessageObject track=lastMessageObject;
+        if(track==null || track!=MediaController.getInstance().getPlayingMessageObject())return;
+        android.widget.EditText input=new android.widget.EditText(getContext());
+        input.setHint("[00:15.50] Строка песни");
+        input.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
+        input.setHintTextColor(getThemedColor(Theme.key_player_time));
+        input.setSaveEnabled(false);
+        input.setMinLines(3);
+        input.setMaxLines(7);
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(32000)});
+        input.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        if(android.os.Build.VERSION.SDK_INT>=26)input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        new AlertDialog.Builder(getContext()).setTitle("Текст песни LRC до смены трека")
+            .setView(input).setNegativeButton("Отмена",null)
+            .setNeutralButton("Убрать",(d,i)->{
+                if(track!=lastMessageObject)return;
+                roseLyrics.clear();lyricTrack=null;lyricAt=-2;
+                authorTextView.setText(track.getMusicAuthor());
+            }).setPositiveButton("Применить",(d,i)->{
+                if(track!=lastMessageObject || track!=MediaController.getInstance().getPlayingMessageObject() || !isShowing())return;
+                java.util.TreeMap<Integer,String> lines=new java.util.TreeMap<>();
+                java.util.regex.Pattern stamp=java.util.regex.Pattern.compile("\\[(\\d{1,3}):([0-5]\\d)(?:[.,](\\d{1,3}))?\\]");
+                for(String line:input.getText().toString().split("\n")){
+                    java.util.regex.Matcher match=stamp.matcher(line.trim());
+                    int end=0;
+                    java.util.ArrayList<Integer> times=new java.util.ArrayList<>();
+                    while(match.find(end) && match.start()==end){
+                        String part=match.group(3);
+                        int millis=part==null?0:Integer.parseInt((part+"00").substring(0,3));
+                        times.add(60000*Integer.parseInt(match.group(1))+1000*Integer.parseInt(match.group(2))+millis);
+                        end=match.end();
+                    }
+                    String lyric=line.trim().substring(end).trim();
+                    for(int time:times)lines.put(time,lyric);
+                }
+                if(lines.isEmpty()){
+                    android.widget.Toast.makeText(getContext(),"Нужны отметки времени в формате [00:15.50]",android.widget.Toast.LENGTH_LONG).show();
+                    return;
+                }
+                roseLyrics.clear();roseLyrics.putAll(lines);lyricTrack=track;lyricAt=-2;
+                updateLyric(track,(int)(track.audioProgress*track.getDuration()*1000));
+            }).show();
+    }
+
+    private void updateLyric(MessageObject track,int millis){
+        if(lyricTrack!=track || track==null)return;
+        java.util.Map.Entry<Integer,String> entry=roseLyrics.floorEntry(millis);
+        int key=entry==null?-1:entry.getKey();
+        if(key==lyricAt)return;
+        lyricAt=key;
+        authorTextView.setText(entry==null || entry.getValue().isEmpty()?track.getMusicAuthor():entry.getValue(),false);
+    }
 
     private void updateArtColor(Bitmap bitmap) {
         if (!org.telegram.ui.DGramSettingsActivity.flag("artColor",false)) return;
@@ -670,6 +728,8 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
                 return textView;
             }
         };
+        authorTextView.getTextView().setOnLongClickListener(v->{editLyrics();return true;});
+        authorTextView.getNextTextView().setOnLongClickListener(v->{editLyrics();return true;});
         playerLayout.addView(authorTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT, 14, 47, 20, 0));
 
         seekBarView = new SeekBarView(context, resourcesProvider) {
@@ -2128,6 +2188,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
 
     @Override
     public void dismiss() {
+        roseLyrics.clear();lyricTrack=null;
         super.dismiss();
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.messagePlayingDidReset);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.messagePlayingPlayStateChanged);
@@ -2269,6 +2330,16 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
                     newTime = messageObject.audioProgressSec;
                 }
             }
+            if(lyricTrack==messageObject)updateLyric(messageObject,seekBarView.isDragging()?newTime*1000:
+                (int)(messageObject.audioProgress*messageObject.getDuration()*1000));
+            if(animateArtwork && coverContainer!=null){
+                boolean moving=!org.telegram.ui.DGramPalette.economy() && org.telegram.messenger.SharedConfig.animationsEnabled()
+                    && (android.os.Build.VERSION.SDK_INT<26 || android.animation.ValueAnimator.areAnimatorsEnabled())
+                    && !MediaController.getInstance().isMessagePaused();
+                float scale=moving?1f+.035f*(float)Math.sin(messageObject.audioProgress*messageObject.getDuration()*1.6):1f;
+                coverContainer.setScaleX(scale);
+                coverContainer.setScaleY(scale);
+            }
             if (lastTime != newTime) {
                 lastTime = newTime;
                 timeTextView.setText(AndroidUtilities.formatShortDuration(newTime));
@@ -2366,7 +2437,10 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             String title = messageObject.getMusicTitle();
             String author = messageObject.getMusicAuthor();
             titleTextView.setText(title);
-            authorTextView.setText(author);
+            if(lyricTrack!=messageObject){
+                roseLyrics.clear();lyricTrack=null;lyricAt=-2;
+                authorTextView.setText(author);
+            }
 
             final MessagesController.SavedMusicIds musicIds = MessagesController.getInstance(currentAccount).getSavedMusicIds();
             saveToProfileButton.setLoading(musicIds.loading);
