@@ -169,15 +169,16 @@ public class DGramSettingsActivity extends RosePage {
         if(direct || ConnectionsManager.canExcludeProxy()){
             row(lock,"Исключение прокси для этого аккаунта","Прямое соединение Telegram до смены прокси, выхода или перезапуска процесса",direct,()->{
                 if(direct){
-                    ConnectionsManager.changeTemporaryDirect(currentAccount,owner,false);
+                    ConnectionsManager.changeTemporaryDirect(currentAccount,owner,false,0L);
                     populate();
                     return;
                 }
+                final long revisionAtPrompt=ConnectionsManager.proxyRevision();
                 showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Подключаться без прокси?")
                     .setMessage("Telegram увидит IP прямого соединения этого аккаунта. Остальные аккаунты сохранят свой маршрут. Исключение касается соединений MTProto.")
                     .setNegativeButton("Отмена",null).setPositiveButton("Подключиться напрямую",(d,i)->{
                         if(isPaused() || SharedConfig.appLocked || SharedConfig.isWaitingForPasscodeEnter)return;
-                        if(!ConnectionsManager.changeTemporaryDirect(currentAccount,owner,true))
+                        if(!ConnectionsManager.changeTemporaryDirect(currentAccount,owner,true,revisionAtPrompt))
                             android.widget.Toast.makeText(body.getContext(),"Настройки изменились",android.widget.Toast.LENGTH_SHORT).show();
                         populate();
                     }).create());

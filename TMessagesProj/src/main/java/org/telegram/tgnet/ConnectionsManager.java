@@ -997,6 +997,10 @@ public class ConnectionsManager extends BaseController {
 
     // A temporary exception is tied to the signed-in user and never persisted.
     private static final Object routeLock = new Object();
+    private static long routeRevision;
+    public static long proxyRevision(){
+        synchronized(routeLock){return routeRevision;}
+    }
     private static final long[] directOwners = new long[UserConfig.MAX_ACCOUNT_COUNT];
 
     public static boolean temporaryDirect(int account) {
@@ -1014,16 +1018,18 @@ public class ConnectionsManager extends BaseController {
         return prefs.getBoolean("proxy_enabled", false) && ProxySettings.fromSharedPreferences(prefs).isValid();
     }
 
-    public static boolean changeTemporaryDirect(int account, long owner, boolean direct) {
+    public static boolean changeTemporaryDirect(int account, long owner, boolean direct, long expectedRevision) {
         UserConfig config = UserConfig.getInstance(account);
         synchronized (routeLock) {
             if (owner <= 0 || config.getClientUserId() != owner || !config.isClientActivated()) return false;
             if (!direct) {
                 restoreProxy(account);
             } else {
-                if (!canExcludeProxy()) return false;
+                if (expectedRevision!=routeRevision || account!=UserConfig.selectedAccount
+                        || SharedConfig.appLocked || SharedConfig.isWaitingForPasscodeEnter || !canExcludeProxy()) return false;
                 native_setProxySettings(account, "", 1080, "", "", "");
                 directOwners[account] = owner;
+                routeRevision++;
             }
             return true;
         }
@@ -1045,9 +1051,11 @@ public class ConnectionsManager extends BaseController {
             }
         }
         directOwners[account] = 0;
+        routeRevision++;
     }
 
     public static void setProxySettings(boolean enabled, ProxySettings settings) {
+        synchronized(routeLock){routeRevision++;}
         String address = "";
         int port = 0;
         String username = "";
@@ -1082,6 +1090,7 @@ public class ConnectionsManager extends BaseController {
                     native_setProxySettings(a, "", 1080, "", "", "");
                 }
                 directOwners[a] = 0;
+                routeRevision++;
             }
             AccountInstance accountInstance = AccountInstance.getInstance(a);
             if (accountInstance.getUserConfig().isClientActivated()) {
