@@ -11,7 +11,9 @@ import java.util.TimeZone;
 /** Explicit, offline operations on a short plain-text draft. */
 final class DGramCalculator {
     static final String[] OPTIONS = {"Вычислить", "Разделить разряды", "км → мили", "мили → км",
-        "кг → фунты", "фунты → кг", "°C → °F", "°F → °C", "UTC → местное время"};
+        "кг → фунты", "фунты → кг", "°C → °F", "°F → °C", "UTC → местное время",
+        "Градусы → радианы", "Радианы → градусы", "Метры → футы", "Футы → метры",
+        "Литры → галлоны США", "Галлоны США → литры", "UTC → часовой пояс", "Валюта по своему курсу"};
     private static final MathContext MC = MathContext.DECIMAL128;
     private final String input;
     private int pos;
@@ -66,13 +68,37 @@ final class DGramCalculator {
     static String convert(String draft, int option) {
         if (draft.length() > 160) throw new IllegalArgumentException();
         String s = draft.trim();
-        if (option == 8) {
+        if (option == 16) {
+            String[] parts=s.split(" +");
+            if(parts.length!=4 || !parts[0].matches("[+-]?[0-9]{1,16}([.,][0-9]{1,8})?")
+                    || !parts[2].matches("[0-9]{1,16}([.,][0-9]{1,12})?")
+                    || !parts[1].matches("[A-Za-z]{3}") || !parts[3].matches("[A-Za-z]{3}")) throw new IllegalArgumentException();
+            java.util.Currency from=java.util.Currency.getInstance(parts[1].toUpperCase(Locale.US));
+            java.util.Currency to=java.util.Currency.getInstance(parts[3].toUpperCase(Locale.US));
+            BigDecimal rate=new BigDecimal(parts[2].replace(',','.'));
+            if(rate.signum()<=0 || from.equals(to) || to.getDefaultFractionDigits()<0)throw new IllegalArgumentException();
+            return new BigDecimal(parts[0].replace(',','.')).multiply(rate)
+                .setScale(to.getDefaultFractionDigits(),java.math.RoundingMode.HALF_EVEN)
+                .toPlainString().replace('.',',')+" "+to.getCurrencyCode();
+        }
+        if (option == 8 || option == 15) {
+            TimeZone target=TimeZone.getDefault();
+            if(option==15){
+                int space=s.lastIndexOf(' ');
+                if(space!=16)throw new IllegalArgumentException();
+                String zone=s.substring(space+1);
+                if(!java.util.Arrays.asList(TimeZone.getAvailableIDs()).contains(zone))throw new IllegalArgumentException();
+                target=TimeZone.getTimeZone(zone);
+                s=s.substring(0,space);
+            }
             if (!s.matches("[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}")) throw new IllegalArgumentException();
             SimpleDateFormat utc = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US);
             utc.setLenient(false);
             utc.setTimeZone(TimeZone.getTimeZone("UTC"));
             try {
-                return new SimpleDateFormat("yyyy-MM-dd HH:mm Z", Locale.US).format(utc.parse(s));
+                SimpleDateFormat output=new SimpleDateFormat("yyyy-MM-dd HH:mm Z",Locale.US);
+                output.setTimeZone(target);
+                return output.format(utc.parse(s));
             } catch (java.text.ParseException invalid) {
                 throw new IllegalArgumentException(invalid);
             }
@@ -98,6 +124,12 @@ final class DGramCalculator {
             case 5: v = v.multiply(pound, MC); suffix = " кг"; break;
             case 6: v = v.multiply(ratio, MC).add(offset); suffix = " °F"; break;
             case 7: v = v.subtract(offset).divide(ratio, MC); suffix = " °C"; break;
+            case 9: v=v.multiply(BigDecimal.valueOf(Math.PI)).divide(BigDecimal.valueOf(180),MC); suffix=" рад"; break;
+            case 10: v=v.multiply(BigDecimal.valueOf(180)).divide(BigDecimal.valueOf(Math.PI),MC); suffix="°"; break;
+            case 11: v=v.divide(new BigDecimal("0.3048"),MC); suffix=" ft"; break;
+            case 12: v=v.multiply(new BigDecimal("0.3048"),MC); suffix=" м"; break;
+            case 13: v=v.divide(new BigDecimal("3.785411784"),MC); suffix=" gal US"; break;
+            case 14: v=v.multiply(new BigDecimal("3.785411784"),MC); suffix=" л"; break;
             default: throw new IllegalArgumentException();
         }
         return v.stripTrailingZeros().toPlainString().replace('.', ',') + suffix;

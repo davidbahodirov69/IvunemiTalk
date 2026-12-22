@@ -25,6 +25,17 @@ public final class CalculatorCheck {
         check("1", 5, "0,45359237 кг");
         check("0", 6, "32 °F");
         check("212", 7, "100 °C");
+        check("180",9,"3,141592653589793 рад");
+        check("3.141592653589793",10,"180°");
+        check("0,3048",11,"1 ft");
+        check("2",12,"0,6096 м");
+        check("3.785411784",13,"1 gal US");
+        check("1",14,"3,785411784 л");
+        check("2026-01-31 23:30 Asia/Tashkent",15,"2026-02-01 04:30 +0500");
+        check("100 USD 0,9 EUR",16,"90,00 EUR");
+        reject("2026-01-31 23:30 False/Zone",15);
+        reject("1 USD 0 EUR",16);
+        reject("1 USD 10 USD",16);
         TimeZone previous = TimeZone.getDefault();
         try {
             TimeZone.setDefault(TimeZone.getTimeZone("GMT+05:00"));

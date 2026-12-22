@@ -211,6 +211,8 @@ final class DGramChat {
                 String result;
                 try {result=DGramCalculator.convert(original,index);}
                 catch(IllegalArgumentException | ArithmeticException invalid){
+                    if(index==15){hint("Введите дату и время UTC, затем зону, например 2026-01-31 14:30 Asia/Tashkent");return;}
+                    if(index==16){hint("Сумма, валюта, ваш курс за единицу, целевая валюта. Пример 100 USD 0,9 EUR");return;}
                     hint(index==8?"Введите время UTC в формате 2026-01-31 14:30":"Проверьте числа, скобки и деление на ноль");return;
                 }
                 page.showDialog(new AlertDialog.Builder(page.getParentActivity()).setTitle(DGramCalculator.OPTIONS[index])
