@@ -82,7 +82,23 @@ final class DGramFilters extends RosePage {
                 String token=null;
                 if(patterns){
                     if(c=='^' && i==0)token="\\A";
-                    else if(c=='
+                    else if(c=='$' && i==term.length()-1)token="\\z";
+                    else if(c=='.')token=".";
+                    else if(c=='\\' && i+1<term.length()){
+                        char next=term.charAt(++i);
+                        if(next=='d'||next=='s'||next=='b')token="\\"+next;
+                        else if(next=='\\'||next=='^'||next=='$'||next=='.')c=next;
+                        else {literal.append(c);c=next;}
+                    }
+                }
+                if(token==null){literal.append(c);continue;}
+                if(literal.length()>0){re.append(java.util.regex.Pattern.quote(literal.toString()));literal.setLength(0);}
+                re.append(token);
+            }
+            if(literal.length()>0)re.append(java.util.regex.Pattern.quote(literal.toString()));
+            if(words)re.append("(?![\\p{L}\\p{N}\\p{M}_])");
+            return re.toString();
+        }
         Rules(int account,long dialog){
             SharedPreferences p=MessagesController.getMainSettings(account);
             String k=prefix(account);
@@ -113,62 +129,6 @@ final class DGramFilters extends RosePage {
                 }
                 return false;
             }
-            for(String term:terms)if(normalized.contains(term))return true;
-            return false;
-        }
-    }
-}
- && i==term.length()-1)token="\\z";
-                    else if(c=='.')token=".";
-                    else if(c=='\\' && i+1<term.length()){
-                        char next=term.charAt(++i);
-                        if(next=='d'||next=='s'||next=='b')token="\\"+next;
-                        else if(next=='\\'||next=='^'||next=='
-        Rules(int account,long dialog){
-            SharedPreferences p=MessagesController.getMainSettings(account);
-            String k=prefix(account);
-            sensitive=p.getBoolean(k+"case",false);
-            if(!p.getBoolean(k+"enabled",false) || !p.getBoolean(k+"allow."+dialog,true))return;
-            for(String line:p.getString(k+"terms","").split("\n")){
-                String term=normalize(line.trim());
-                if(!term.isEmpty() && terms.size()<32)terms.add(term);
-            }
-        }
-        String normalize(String text){return sensitive?text:text.toLowerCase(Locale.ROOT);}
-        boolean matches(String text){
-            if(terms.isEmpty() || text==null)return false;
-            String normalized=normalize(text);
-            for(String term:terms)if(normalized.contains(term))return true;
-            return false;
-        }
-    }
-}
-||next=='.')c=next;
-                        else {literal.append(c);c=next;}
-                    }
-                }
-                if(token==null){literal.append(c);continue;}
-                if(literal.length()>0){re.append(java.util.regex.Pattern.quote(literal.toString()));literal.setLength(0);}
-                re.append(token);
-            }
-            if(literal.length()>0)re.append(java.util.regex.Pattern.quote(literal.toString()));
-            if(words)re.append("(?![\\p{L}\\p{N}\\p{M}_])");
-            return re.toString();
-        }
-        Rules(int account,long dialog){
-            SharedPreferences p=MessagesController.getMainSettings(account);
-            String k=prefix(account);
-            sensitive=p.getBoolean(k+"case",false);
-            if(!p.getBoolean(k+"enabled",false) || !p.getBoolean(k+"allow."+dialog,true))return;
-            for(String line:p.getString(k+"terms","").split("\n")){
-                String term=normalize(line.trim());
-                if(!term.isEmpty() && terms.size()<32)terms.add(term);
-            }
-        }
-        String normalize(String text){return sensitive?text:text.toLowerCase(Locale.ROOT);}
-        boolean matches(String text){
-            if(terms.isEmpty() || text==null)return false;
-            String normalized=normalize(text);
             for(String term:terms)if(normalized.contains(term))return true;
             return false;
         }
